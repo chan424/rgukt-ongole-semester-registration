@@ -3,18 +3,7 @@ import { GOOGLE_CLIENT_ID } from './env';
 import type { Session } from './types';
 
 const KEY = 'rgukt-ongole-semreg-session';
-const ANY_KEY = 'rgukt-ongole-semreg-any-account';
-/**
- * The hd hint only filters Google's account chooser; it is NOT a security control (the server checks
- * every token). Testers with an allow-listed non-college account can switch the hint off for this tab.
- */
-export const anyAccountMode = () => {
-  try { return sessionStorage.getItem(ANY_KEY) === '1'; } catch { return false; }
-};
-export function setAnyAccountMode(on: boolean) {
-  try { if (on) sessionStorage.setItem(ANY_KEY, '1'); else sessionStorage.removeItem(ANY_KEY); } catch { /* ignore */ }
-  location.reload();
-}
+
 
 export function decodeJwt(token: string): Record<string, any> {
   const part = token.split('.')[1] || '';
@@ -84,7 +73,7 @@ export async function renderGoogleButton(el: HTMLElement, onSession: (s: Session
     window.google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
       callback: (r: { credential: string }) => handler(sessionFromCredential(r.credential)),
-      ...(anyAccountMode() ? {} : { hd: DOMAIN }),
+      hd: DOMAIN, // account-chooser hint only; the server verifies every token
       ux_mode: 'popup',
       auto_select: false,
       cancel_on_tap_outside: true,

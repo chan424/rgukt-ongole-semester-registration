@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { homeFor, useApp } from '../App';
 import { ACADEMIC } from '../shared/core';
-import { anyAccountMode, previewSession, renderGoogleButton, setAnyAccountMode } from '../lib/auth';
+import { previewSession, renderGoogleButton } from '../lib/auth';
 import { PREVIEW } from '../lib/env';
 import { BRAND_LOGO } from '../lib/brand';
 import { go } from '../lib/router';
@@ -17,7 +17,6 @@ const DEMOS = [
   { email: 'o224417@rguktong.ac.in', name: 'Demo Student (E3)', label: 'Student · O22 → E3', sub: '3rd year' },
   { email: 'ncs@rguktong.ac.in', name: 'Dean Office (demo)', label: 'Super admin', sub: 'Full dashboard + edits' },
   { email: 'hodcse@rguktong.ac.in', name: 'HoD CSE (demo)', label: 'HoD · CSE', sub: 'CSE-only statistics' },
-  { email: 'tester@example.com', name: 'Test Account (demo)', label: 'Test account · Gmail → CSE E2', sub: 'Allow-listed non-college account, marked TEST', wide: true },
 ];
 
 function SignIn() {
@@ -52,7 +51,7 @@ function SignIn() {
           <div className="faint" style={{ fontSize: '.88rem' }}>Sample accounts (preview only):</div>
           <div className="demo-grid">
             {DEMOS.map((d) => (
-              <button key={d.email} className="demo-btn" style={'wide' in d ? { gridColumn: '1 / -1' } : undefined} onClick={() => signIn(previewSession(d.email, d.name))}>
+              <button key={d.email} className="demo-btn" onClick={() => signIn(previewSession(d.email, d.name))}>
                 <b>{d.label}</b>
                 <span>{d.sub}</span>
               </button>
@@ -66,11 +65,6 @@ function SignIn() {
         </>
       )}
       <div className="fine"><Icon name="lock" size={13} /> Only <b>@rguktong.ac.in</b> accounts. We never see your password.</div>
-      {!PREVIEW && (
-        <button type="button" className="linkish fine" onClick={() => setAnyAccountMode(!anyAccountMode())}>
-          {anyAccountMode() ? 'Back to college accounts only' : 'Approved test account? Show all Google accounts'}
-        </button>
-      )}
     </div>
   );
 }

@@ -60,7 +60,7 @@ function makeEnv() {
   const tokens: Record<string, any> = {};
   const ctx: any = {
     console: { log: () => {}, error: () => {}, warn: () => {} },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => (k in props ? props[k] : null), setProperty: (k: string, v: string) => (props[k] = v) }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => (k in props ? props[k] : null), setProperty: (k: string, v: string) => (props[k] = v), deleteProperty: (k: string) => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: (k: string) => cache.get(k) ?? null, put: (k: string, v: string) => cache.set(k, v), remove: (k: string) => cache.delete(k) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
     UrlFetchApp: {
@@ -190,37 +190,23 @@ describe('Apps Script backend (Code.gs)', () => {
     expect(env.post({ action: 'register', idToken: env.login('o231042@rguktong.ac.in'), registration: { ...form, dept: 'CSE', subjectIds: cur.E2.CSE.map((s: any) => s.id) } })).toMatchObject({ ok: false, code: 'CLOSED' });
   });
 
-  it('allow-listed test account: seeded by setup() as a hash, signs in without hd, pinned to CSE E2, marked TEST', () => {
-    // setup() seeds one hashed entry; the address itself is never stored in code or in the seed
-    expect(Object.keys(JSON.parse(env.props.TEST_ACCOUNTS))).toEqual([expect.stringMatching(/^sha256:[0-9a-f]{64}$/)]);
-    expect(env.props.TEST_ACCOUNTS).not.toContain('@');
-    const TESTER = 'tester.account@gmail.com';
-    env.props.TEST_ACCOUNTS = JSON.stringify({ ['sha256:' + createHash('sha256').update(TESTER).digest('hex')]: { dept: 'CSE', year: 'E2', id: 'TEST-CSE-E2' } });
-    const tok = env.login(TESTER, { hd: undefined });
-    const me = env.post({ action: 'me', idToken: tok });
-    expect(me.data).toMatchObject({ role: 'student', identity: { id: 'TEST-CSE-E2', yearCode: 'E2', batchLabel: 'O23', isTest: true, lockedDept: 'CSE', eligible: true } });
-    const e2 = cur.E2.CSE.map((s: any) => s.id);
-    const wrong = env.post({ action: 'register', idToken: tok, registration: { ...form, dept: 'ECE', subjectIds: cur.E2.ECE.map((s: any) => s.id) } });
-    expect(wrong).toMatchObject({ ok: false, code: 'INVALID' });
-    expect(wrong.fields.dept).toMatch(/test account/i);
-    const r = env.post({ action: 'register', idToken: tok, registration: { ...form, subjectIds: e2 } });
-    expect(r.data.registration).toMatchObject({ regId: 'ONG-202627-S2-CSE-E2-T001', studentId: 'TEST-CSE-E2', year: 'E2', test: true });
-    expect(env.sheets.get('Registrations')![1][19]).toBe('TEST');
-    expect(env.sent[0].subject).toMatch(/^\[TEST\]/);
-    // a real CSE E2 student is numbered 0001 - the test record does not consume real numbers
-    const real = env.post({ action: 'register', idToken: env.login('o231042@rguktong.ac.in'), registration: { ...form, subjectIds: e2 } });
-    expect(real.data.registration.regId).toBe('ONG-202627-S2-CSE-E2-0001');
-    // super admin resets it, the tester can register again
-    const sup = env.login('da@rguktong.ac.in');
-    expect(env.post({ action: 'adminData', idToken: sup }).data.regs.find((x: any) => x.test).regId).toBe('ONG-202627-S2-CSE-E2-T001');
-    expect(env.post({ action: 'adminDelete', idToken: sup, regId: 'ONG-202627-S2-CSE-E2-T001', reason: 'retest' }).ok).toBe(true);
-    expect(env.post({ action: 'register', idToken: tok, registration: { ...form, subjectIds: e2 } }).ok).toBe(true);
-    // any other non-college account is rejected, and clearing the property locks the test account out
+  it('only @rguktong.ac.in accounts can sign in (no test accounts)', () => {
+    expect(env.props.TEST_ACCOUNTS).toBeUndefined();
+    env.props.TEST_ACCOUNTS = JSON.stringify({ 'someone@gmail.com': { dept: 'CSE', year: 'E2' } }); // ignored
     expect(env.post({ action: 'me', idToken: env.login('someone@gmail.com', { hd: undefined }) })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+  });
+
+  it('removeTestData() deletes the old property, TEST rows and their PDFs, and leaves real rows', () => {
+    const real = env.post({ action: 'register', idToken: env.login('o224417@rguktong.ac.in'), registration: form }).data.registration;
+    const rows = env.sheets.get('Registrations')!;
+    rows[0][19] = 'Test';
+    rows.push(['ONG-202627-S2-CSE-E2-T001', new Date(), 'x@gmail.com', 'TEST-CSE-E2', 'TEST', "'9000000001", 'E2', 'CSE', '2026-27-S2', '', 19.5, 'Registered', '', '[]', 'AAAAA-BBBBB', '', '', '', '', 'TEST']);
     env.props.TEST_ACCOUNTS = '{}';
-    expect(env.post({ action: 'me', idToken: env.login(TESTER, { hd: undefined, n: 2 }) })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
-    env.props.TEST_ACCOUNTS = 'not json';
-    expect(env.post({ action: 'me', idToken: env.login(TESTER, { hd: undefined, n: 3 }) })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(env.ctx.removeTestData()).toBe(1);
+    expect(env.props.TEST_ACCOUNTS).toBeUndefined();
+    expect(rows.map((r) => r[0])).toEqual(['Registration ID', real.regId]);
+    expect(rows[0][19]).toBe('');
+    expect(env.ctx.removeTestData()).toBe(0);
   });
 
   it('a gmail token claiming the college hd, or a college email without hd, is rejected', () => {

@@ -140,19 +140,11 @@ describe('verification + PDF', () => {
   });
 });
 
-import { cellSafe, parseTestAccounts, regSeq, testLookup } from '../src/shared/core';
-describe('test accounts and cell safety', () => {
-  const cur = curriculumJson as any;
-  it('parses the allow-list strictly and never shadows an admin', () => {
-    const acc = parseTestAccounts('{"T@Gmail.com":{"dept":"cse","year":"e2"},"bad":{"dept":"CSE","year":"E2"},"x@y.com":{"dept":"NOPE","year":"E2"},"ncs@rguktong.ac.in":{"dept":"CSE","year":"E2"}}');
-    expect(Object.keys(acc)).toEqual(['t@gmail.com']);
-    expect(acc['t@gmail.com']).toEqual({ dept: 'CSE', year: 'E2', id: 'TEST-CSE-E2' });
-    expect(parseTestAccounts('not json')).toEqual({});
-    const look = testLookup(acc);
-    expect(roleFor('t@gmail.com', look).role).toBe('student');
-    expect(roleFor('t@gmail.com').role).toBe('rejected');
-    expect(roleFor('other@gmail.com', look).role).toBe('rejected');
-    expect(parseStudentEmail('t@gmail.com', cur, look)).toMatchObject({ id: 'TEST-CSE-E2', yearCode: 'E2', batchLabel: 'O23', isTest: true, lockedDept: 'CSE', eligible: true });
+import { cellSafe, regSeq } from '../src/shared/core';
+describe('cell safety and numbering', () => {
+  it('only college accounts get a role', () => {
+    expect(roleFor('someone@gmail.com').role).toBe('rejected');
+    expect(parseStudentEmail('o231234@gmail.com').ok).toBe(false);
   });
   it('escapes formulas and parses sequence numbers', () => {
     expect(cellSafe('=1+1')).toBe("'=1+1");
@@ -160,6 +152,5 @@ describe('test accounts and cell safety', () => {
     expect(cellSafe('RAVI')).toBe('RAVI');
     expect(cellSafe(5)).toBe(5);
     expect(regSeq('ONG-202627-S2-CSE-E3-0042')).toBe(42);
-    expect(regSeq('ONG-202627-S2-CSE-E2-T001')).toBe(0);
   });
 });
