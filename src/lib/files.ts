@@ -1,9 +1,10 @@
 import { LOGO_DATA_URI } from '../shared/logo';
 import { qrDataUri } from '../shared/core';
 import { registrationHtml, type RegistrationRecord } from '../shared/pdf';
-import { PREVIEW } from './env';
+import { PREVIEW, PUBLIC_URL } from './env';
 
-export const appBaseUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+export const appBaseUrl = () =>
+  PUBLIC_URL ? PUBLIC_URL.replace(/\/?$/, '/') : location.origin + location.pathname.replace(/index\.html$/, '');
 export const verifyUrlFor = (r: RegistrationRecord) => `${appBaseUrl()}#/verify/${encodeURIComponent(r.regId)}?c=${r.verifyCode}`;
 
 export function formHtml(r: RegistrationRecord) {
