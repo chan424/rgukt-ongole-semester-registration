@@ -449,3 +449,33 @@ input[type='checkbox'].cb { width: 18px; height: 18px; accent-color: var(--teal)
 .linkish { background: none; border: 0; padding: 0; margin-top: 6px; color: var(--teal-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; display: block; }
 .linkish:hover { color: var(--terracotta, #b5532c); }
 .testchip { display: inline-block; background: var(--danger-soft); color: var(--danger); border: 1px solid #efc7bf; border-radius: 999px; padding: 0 8px; font-size: .74rem; font-weight: 700; letter-spacing: .06em; }
+
+/* ---------- Student landing (minimal) ---------- */
+.lp { padding: clamp(28px, 6vw, 64px) 0 56px; }
+.lp-inner { width: 100%; max-width: 560px; margin: 0 auto; padding: 0 20px; }
+.lp-head { text-align: center; animation: rise .6s var(--ease) both; }
+.lp-logo { display: block; margin: 0 auto 14px; height: auto; }
+.lp-head h1 { margin-top: 8px; font-size: clamp(2rem, 6.4vw, 3rem); }
+.lp-term { margin: 8px 0 0; font-size: 1.08rem; color: var(--ink-2); font-weight: 600; letter-spacing: .02em; }
+.lp-status { display: flex; justify-content: center; margin-top: 16px; }
+.lp .signin-box { margin: 26px auto 0; max-width: none; text-align: left; animation: rise .6s var(--ease) both .08s; }
+.lp .signin-box .gbtn { justify-content: center; }
+.lp-how { margin-top: 34px; }
+.lp-how h2 { font-size: 1.35rem; text-align: center; margin-bottom: 14px; }
+.lp-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lp-steps li { display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: start; padding: 14px 16px; border-radius: 14px;
+  background: var(--card); border: 1px solid var(--line); animation: rise .55s var(--ease) both; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+.lp-steps li:hover { transform: translateY(-1px); box-shadow: var(--shadow-2); }
+.lp-steps b { display: block; font-size: 1rem; }
+.lp-steps p { margin: 3px 0 0; font-size: .92rem; color: var(--ink-2); line-height: 1.45; }
+.lp-n { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-family: var(--serif); font-style: italic; font-size: 1.15rem;
+  color: var(--terra); background: var(--paper-2); border: 1px solid var(--line); }
+@media (max-width: 480px) {
+  .lp-inner { padding: 0 16px; }
+  .lp-steps li { padding: 12px 13px; grid-template-columns: 32px 1fr; gap: 10px; }
+  .lp-n { width: 30px; height: 30px; font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-head, .lp .signin-box, .lp-steps li { animation: none; }
+  .lp-steps li:hover { transform: none; }
+}
