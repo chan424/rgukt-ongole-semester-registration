@@ -244,14 +244,21 @@ describe('Apps Script backend (Code.gs)', () => {
     env.post({ action: 'adminDelete', idToken: env.login('ncs@rguktong.ac.in'), regId: 'nope', reason: '+cmd|calc' });
     for (const row of env.sheets.get('Audit')!.slice(1)) for (const c of row) if (typeof c === 'string') expect(c).not.toMatch(/^[=+\-@]/);
     expect(env.post({ action: 'eval', idToken: env.login('ncs@rguktong.ac.in') })).toMatchObject({ ok: false, code: 'BAD_REQUEST' });
-    delete env.props.GOOGLE_CLIENT_ID;
+    const sid = env.props.SPREADSHEET_ID;
+    delete env.props.SPREADSHEET_ID;
     const r = env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in') });
     expect(r).toMatchObject({ ok: false, code: 'UNAVAILABLE' });
-    expect(r.error).not.toMatch(/GOOGLE_CLIENT_ID|setup/);
+    expect(r.error).not.toMatch(/SPREADSHEET_ID|setup/);
+    env.props.SPREADSHEET_ID = sid;
+    // without a GOOGLE_CLIENT_ID property the built-in default client ID is the expected audience
+    delete env.props.GOOGLE_CLIENT_ID;
+    expect(env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in', { k: 1 }) })).toMatchObject({ ok: false, code: 'AUTH' });
+    expect(env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in', { aud: '406293612411-v4o1qi0gtgitjubq2hc9vtai9suhd96a.apps.googleusercontent.com' }) }).ok).toBe(true);
   });
 
-  it('verification links only appear when PUBLIC_URL is configured', () => {
+  it('verification links use PUBLIC_URL (default site, overridable, "none" disables)', () => {
     const tok = env.login('o224417@rguktong.ac.in');
+    env.props.PUBLIC_URL = 'none';
     env.post({ action: 'register', idToken: tok, registration: form });
     expect(env.sent[0].body).not.toMatch(/https?:\/\//);
     env.props.PUBLIC_URL = 'https://reg.example.edu/';

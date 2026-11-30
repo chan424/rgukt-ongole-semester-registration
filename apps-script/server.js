@@ -18,6 +18,10 @@ var APP = {
   RATE_PER_MIN: 40,
   REGISTER_PER_10MIN: 6,
   MAX_ZIP: 150,
+  // Public defaults so the owner does not have to type Script Properties. A Script Property with the
+  // same name always wins (set PUBLIC_URL to "none" to print only the verification code).
+  DEFAULT_GOOGLE_CLIENT_ID: '406293612411-v4o1qi0gtgitjubq2hc9vtai9suhd96a.apps.googleusercontent.com',
+  DEFAULT_PUBLIC_URL: 'https://chan424.github.io/rgukt-ongole-semester-registration/',
   MAX_BODY: 2500000, // bytes; the roster upload is the largest legitimate request
   CONFIG_PER_MIN: 900, // unauthenticated, across all visitors (Apps Script cannot see client IPs)
   // Seeded into the TEST_ACCOUNTS Script Property by setup() the first time only. Stored as a SHA-256
@@ -33,7 +37,7 @@ function props_() { return PropertiesService.getScriptProperties(); }
 function prop_(k, d) { var v = props_().getProperty(k); return v === null || v === '' ? d : v; }
 /** Public site address used in e-mails / QR codes. Comes ONLY from the PUBLIC_URL Script Property. */
 function appUrl_() {
-  var u = String(prop_('PUBLIC_URL', prop_('APP_URL', '')) || '').trim();
+  var u = String(prop_('PUBLIC_URL', prop_('APP_URL', APP.DEFAULT_PUBLIC_URL)) || '').trim();
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?(\/[\w.~%\/-]*)?$/i.test(u)) return '';
   return /\/$/.test(u) ? u : u + '/';
 }
@@ -108,7 +112,7 @@ function needAdmin_(role) { if (role.role !== 'super' && role.role !== 'hod') th
 // ---------------------------------- Auth -------------------------------------------
 function verifyIdToken_(tok) {
   if (!tok || typeof tok !== 'string' || tok.length > 4096) throw fail_('AUTH', 'Please sign in with Google again.');
-  var cid = prop_('GOOGLE_CLIENT_ID', '');
+  var cid = prop_('GOOGLE_CLIENT_ID', APP.DEFAULT_GOOGLE_CLIENT_ID);
   if (!cid) throw fail_('CONFIG', 'GOOGLE_CLIENT_ID Script Property missing.');
   var cache = CacheService.getScriptCache();
   var key = 'tok:' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, tok));
@@ -537,7 +541,7 @@ function setup() {
   var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'processEmailQueue'; });
   if (!has) ScriptApp.newTrigger('processEmailQueue').timeBased().everyMinutes(15).create();
   clearConfigCache_();
-  console.log('Setup complete.\nSpreadsheet: ' + ss.getUrl() + '\nDrive folder: ' + root.getUrl() + '\nGOOGLE_CLIENT_ID set: ' + !!p.getProperty('GOOGLE_CLIENT_ID') +
+  console.log('Setup complete.\nSpreadsheet: ' + ss.getUrl() + '\nDrive folder: ' + root.getUrl() + '\nGOOGLE_CLIENT_ID: ' + prop_('GOOGLE_CLIENT_ID', APP.DEFAULT_GOOGLE_CLIENT_ID) +
     '\nPUBLIC_URL: ' + (appUrl_() || '(not set)') + '\nTest accounts: ' + Object.keys(Core.parseTestAccounts(p.getProperty('TEST_ACCOUNTS') || '{}')).length);
 }
 

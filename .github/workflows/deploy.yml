@@ -39,7 +39,8 @@ jobs:
       contents: write
     env:
       # Public identifiers (not secrets): Settings > Secrets and variables > Actions > Variables (see SETUP.md)
-      VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      # Public OAuth client ID (not a secret). A repository variable with the same name overrides it.
+      VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || '406293612411-v4o1qi0gtgitjubq2hc9vtai9suhd96a.apps.googleusercontent.com' }}
       VITE_APPS_SCRIPT_URL: ${{ vars.VITE_APPS_SCRIPT_URL }}
       VITE_PUBLIC_URL: ${{ vars.VITE_PUBLIC_URL }}
     steps:
