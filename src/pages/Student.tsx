@@ -77,7 +77,7 @@ function IdentityCard() {
     <div className="card raised idcard">
       <span className="avatar" aria-hidden="true">{(session?.name || id.id)[0]}</span>
       <div style={{ minWidth: 0, position: 'relative', zIndex: 1 }}>
-        <div className="eyebrow" style={{ fontSize: '.7rem' }}>Signed in student{id.isTest && <> · <span className="testchip" title="Allow-listed test account. Its registration is marked TEST and excluded from statistics.">TEST ACCOUNT</span></>}</div>
+        <div className="eyebrow" style={{ fontSize: '.7rem' }}>Signed in student</div>
         <h3 style={{ fontSize: '1.35rem', marginTop: 2 }}>{session?.name || id.id}</h3>
         <div className="meta">
           <span><b className="mono">{id.id}</b></span>
@@ -107,12 +107,10 @@ function RegistrationFlow() {
   }, [draftKey]);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
-  const [dept, setDept] = useState<string>(id.lockedDept || draft.dept || '');
+  const [dept, setDept] = useState<string>(draft.dept || '');
   const [name, setName] = useState<string>(draft.name || '');
   const [mobile, setMobile] = useState<string>(draft.mobile || '');
-  const [picked, setPicked] = useState<string[]>(
-    draft.picked || (id.lockedDept ? subjectsFor(cur, id.yearCode, id.lockedDept).map((s) => s.id) : []),
-  );
+  const [picked, setPicked] = useState<string[]>(draft.picked || []);
   const [declared, setDeclared] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [serverErr, setServerErr] = useState<Record<string, string>>({});
@@ -217,7 +215,7 @@ function RegistrationFlow() {
             <p className="sub">Your year was detected from your ID. Choose your department and fill in two details.</p>
             <div className="field">
               <label htmlFor="dept">Department</label>
-              <select id="dept" className="input" value={dept} disabled={!!id.lockedDept} onChange={(e) => chooseDept(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, dept: true }))} aria-invalid={!!(touched.dept && err.dept)}>
+              <select id="dept" className="input" value={dept} onChange={(e) => chooseDept(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, dept: true }))} aria-invalid={!!(touched.dept && err.dept)}>
                 <option value="">Select your department…</option>
                 {depts.map((d) => (
                   <option key={d} value={d}>{deptByCode(d)!.short} - {deptByCode(d)!.name}</option>
