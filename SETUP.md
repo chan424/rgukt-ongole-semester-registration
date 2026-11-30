@@ -46,8 +46,8 @@ Neither is a secret, and nothing secret is ever stored in this repository.
 
    | Property | Value | Required |
    |---|---|---|
-   | `GOOGLE_CLIENT_ID` | the Client ID from step 1.5 | **yes** |
-   | `PUBLIC_URL` | your **SITE** (e.g. `https://reg.example.in/`) - used for the QR code and links in PDFs/e-mails. If empty, PDFs and e-mails show only the verification code. | recommended |
+   | `GOOGLE_CLIENT_ID` | the Client ID from step 1.5 - **already built in** as the default; add it only to use a different client | optional |
+   | `PUBLIC_URL` | your **SITE** (e.g. `https://reg.example.in/`) - used for the QR code and links in PDFs/e-mails. Defaults to the GitHub Pages address; set it for a custom domain, or `none` to print only the verification code. | optional |
 
    → **Save script properties**. Do **not** add the others by hand - `setup()` creates
    `SPREADSHEET_ID`, `ROOT_FOLDER_ID`, a random `VERIFY_SECRET` (never share or change that one:
