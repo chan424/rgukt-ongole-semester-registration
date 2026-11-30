@@ -126,8 +126,7 @@ function Shell() {
     <AppCtx.Provider value={ctx}>
       {PREVIEW && (
         <div className="ribbon no-print">
-          <b>Preview mode</b> · sample data only<span className="hide-sm">, nothing is saved to Google Sheets or e-mailed</span> ·{' '}
-          <a href="https://github.com/chan424/rgukt-ongole-semester-registration/blob/main/SETUP.md" target="_blank" rel="noreferrer">setup guide</a>
+          <b>Preview mode</b> · sample data only<span className="hide-sm">, nothing is saved to Google Sheets or e-mailed</span>
         </div>
       )}
       <header className="topbar">

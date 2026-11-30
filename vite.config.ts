@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Relative base + hash routes (/#/...) => the same build works on
-// https://chan424.github.io/rgukt-ongole-semester-registration/ and on a custom domain.
+// Relative base + hash routes (/#/...) => the same build works under a sub-path or on a custom domain.
+// Production builds ship no source maps.
 export default defineConfig({
   base: './',
   plugins: [react()],
