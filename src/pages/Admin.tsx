@@ -73,13 +73,12 @@ function exportRows(regs: RegistrationRecord[]) {
     'Registration ID': r.regId, 'Registered (IST)': fmtIst(r.createdAt), 'Student ID': r.studentId, Name: r.name, Email: r.email, Mobile: r.mobile,
     Year: r.year, Department: short(r.dept), Semester: `${ACADEMIC.semesterLabel} ${ACADEMIC.ayShort}`, 'Subject codes': r.subjects.map((s) => s.code).join(', '),
     Subjects: r.subjects.length, 'Total credits': r.totalCredits, Status: r.status, 'E-mail': r.emailStatus || '', 'Updated (IST)': fmtIst(r.updatedAt || ''), 'Verify code': r.verifyCode,
-    Test: r.test ? 'TEST' : '',
   }));
 }
 function summaryRows(data: AdminData) {
   const out: Record<string, unknown>[] = [];
   for (const y of YEARS) for (const d of DEPARTMENTS) {
-    const regs = data.regs.filter((r) => r.status === 'Registered' && !r.test && r.year === y && r.dept === d.code);
+    const regs = data.regs.filter((r) => r.status === 'Registered' && r.year === y && r.dept === d.code);
     const roster = data.roster.filter((r) => r.year === y && r.dept === d.code).length;
     if (!regs.length && !roster && !subjectsFor(data.curriculum, y, d.code).length) continue;
     if (data.role !== 'super' && !data.depts.includes(d.code)) continue;
@@ -146,7 +145,7 @@ function Columns({ rows, teal }: { rows: { k: string; v: number }[]; teal?: bool
   );
 }
 function Overview({ data }: { data: AdminData }) {
-  const regs = data.regs.filter((r) => r.status === 'Registered' && !r.test); // test records never count in statistics
+  const regs = data.regs.filter((r) => r.status === 'Registered');
   const today = istDay(new Date().toISOString());
   const todayN = regs.filter((r) => istDay(r.createdAt) === today).length;
   const avg = regs.length ? Math.round((regs.reduce((a, r) => a + r.totalCredits, 0) / regs.length) * 10) / 10 : 0;
@@ -298,7 +297,7 @@ function RegsTab({ data, reload }: { data: AdminData; reload: () => void }) {
                   <td><input type="checkbox" className="cb" aria-label={`Select ${r.studentId}`} checked={sel.includes(r.regId)} onChange={() => setSel((s) => (s.includes(r.regId) ? s.filter((x) => x !== r.regId) : [...s, r.regId]))} /></td>
                   <td>
                     <b>{r.name}</b>
-                    <div className="faint" style={{ fontSize: '.82rem' }}><span className="mono">{r.studentId}</span> · {r.mobile}{r.test && <> · <span className="pill bad" style={{ padding: '0 7px' }} title="Created by an allow-listed test account; excluded from statistics">TEST</span></>}{r.status !== 'Registered' && <> · <span className="pill warn" style={{ padding: '0 7px' }}>{r.status}</span></>}</div>
+                    <div className="faint" style={{ fontSize: '.82rem' }}><span className="mono">{r.studentId}</span> · {r.mobile}{r.status !== 'Registered' && <> · <span className="pill warn" style={{ padding: '0 7px' }}>{r.status}</span></>}</div>
                   </td>
                   <td>{short(r.dept)} · {r.year}<div className="faint mono" style={{ fontSize: '.74rem' }}>{r.regId}</div></td>
                   <td className="num"><b>{r.totalCredits}</b><div className="faint" style={{ fontSize: '.78rem' }}>{r.subjects.length} subj</div></td>
@@ -374,7 +373,6 @@ function RecordDrawer({ reg, data, onClose, onChanged }: { reg: RegistrationReco
   return (
     <Drawer title={isSuper ? 'Edit registration' : 'Registration details'} onClose={onClose}>
       <p className="faint mono" style={{ marginTop: -8, marginBottom: 14, fontSize: '.84rem' }}>{reg.regId} · {reg.email}</p>
-      {reg.test && <p className="pill bad" style={{ marginTop: -4, marginBottom: 14 }}>Test record - delete it to let the test account register again</p>}
       {!isSuper ? (
         <>
           <dl className="review">

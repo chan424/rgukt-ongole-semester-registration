@@ -446,9 +446,6 @@ input[type='checkbox'].cb { width: 18px; height: 18px; accent-color: var(--teal)
 @media print {
   .topbar, .ribbon, footer.site, .no-print { display: none !important; }
 }
-.linkish { background: none; border: 0; padding: 0; margin-top: 6px; color: var(--teal-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; display: block; }
-.linkish:hover { color: var(--terracotta, #b5532c); }
-.testchip { display: inline-block; background: var(--danger-soft); color: var(--danger); border: 1px solid #efc7bf; border-radius: 999px; padding: 0 8px; font-size: .74rem; font-weight: 700; letter-spacing: .06em; }
 
 /* ---------- Student landing (minimal) ---------- */
 .lp { padding: clamp(28px, 6vw, 64px) 0 56px; }

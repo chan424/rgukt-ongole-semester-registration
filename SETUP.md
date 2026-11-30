@@ -51,7 +51,7 @@ Neither is a secret, and nothing secret is ever stored in this repository.
 
    → **Save script properties**. Do **not** add the others by hand - `setup()` creates
    `SPREADSHEET_ID`, `ROOT_FOLDER_ID`, a random `VERIFY_SECRET` (never share or change that one:
-   it signs the QR verification codes) and `TEST_ACCOUNTS` (see [Test account](#test-account)).
+   it signs the QR verification codes).
 6. **Editor** → function dropdown (top) → **setup** → **Run**.
    First run asks for permission: **Review permissions** → choose `dataongole@gmail.com` →
    **Advanced** → **Go to … (unsafe)** → **Allow**.
@@ -64,7 +64,7 @@ Neither is a secret, and nothing secret is ever stored in this repository.
    - **Deploy** → copy the **Web app URL** (ends in `/exec`).
 
    "Anyone" only means the URL is reachable - every private request must carry a valid Google
-   sign-in token for an `@rguktong.ac.in` account (or an allow-listed test account), checked on the server.
+   sign-in token for an `@rguktong.ac.in` account, checked on the server.
 
 ## 3. Connect the website
 
@@ -75,7 +75,7 @@ Neither is a secret, and nothing secret is ever stored in this repository.
    | `VITE_GOOGLE_CLIENT_ID` | Client ID from step 1.5 |
    | `VITE_APPS_SCRIPT_URL` | Web app URL from step 2.8 |
    | `VITE_PUBLIC_URL` | your **SITE** (optional; same value as `PUBLIC_URL`) |
-   | `CUSTOM_DOMAIN` | only if you use a custom domain, e.g. `reg.example.in` |
+   | `CUSTOM_DOMAIN` | only to use a domain other than `dataong.in` |
 
 2. **Actions** tab → **Test & deploy to GitHub Pages** → **Run workflow** → **Run workflow**.
 3. After ~2 minutes (green tick) open your **SITE**.
@@ -90,23 +90,30 @@ Neither is a secret, and nothing secret is ever stored in this repository.
 - In the dashboard → **Window & notice**: set the closing date/time and an announcement.
 - Optional: **Roster & pending** → upload an Excel with *Student ID, Name, Year, Department* to see who has not registered.
 
-## Test account
+## Custom domain: dataong.in
 
-A test account lets you try the real flow with a normal Gmail address. It is treated as a **CSE E2 (batch O23)**
-student with the synthetic ID `TEST-CSE-E2`. Its registration numbers end in `-T001`, `-T002`… so real numbers
-are not used up. The row is marked `TEST` in the *Test* column of the Sheet, the dashboard shows a red **TEST** badge and
-leaves the record out of every statistic, the PDF has a red *TEST RECORD* bar, and the e-mail subject starts with `[TEST]`.
+The site is set up for **https://dataong.in/** (the `PUBLIC_URL` default in `Code.gs` and the domain the workflow publishes).
+To avoid taking the site offline, the deploy only writes the `CNAME` file (which switches GitHub Pages to the domain)
+**once `dataong.in` already points to GitHub Pages**. Until then the site stays on the github.io address.
 
-- **Where the list lives:** Script Property `TEST_ACCOUNTS` (JSON). The first `setup()` creates it with the test account
-  stored as a SHA-256 hash, so the address does not appear in the repository. Format, one entry per account:
-  `{"tester@gmail.com": {"dept": "CSE", "year": "E2"}}` or `{"sha256:<hash>": {"dept": "CSE", "year": "E2"}}`.
-  Malformed JSON switches all test accounts off. Changes apply on the next request; no redeploy is needed.
-- **Signing in with it:** on the home page click **Approved test account? Show all Google accounts**, then
-  **Continue with Google** and choose the Gmail account. Only accounts in the list get in. Every other non-college account is
-  refused by the server.
-- **Retesting:** Dashboard → Registrations → open the TEST row → **Delete** (or **Re-open**). The test account can then register again.
-- **Before go-live:** delete every TEST row from the dashboard. Then set `TEST_ACCOUNTS` to `{}`. Keep the property; if you delete it,
-  the next `setup()` run seeds the test account again. Optionally also clear `SEED_TEST_ACCOUNTS` in `apps-script/server.js`.
+1. **DNS (Hostinger → Domains → dataong.in → DNS / Nameservers):** delete the existing `A`/`AAAA`/`CNAME` records for `@` and `www`
+   (the parking records), then add:
+
+   | Type | Name | Points to |
+   |---|---|---|
+   | A | @ | 185.199.108.153 |
+   | A | @ | 185.199.109.153 |
+   | A | @ | 185.199.110.153 |
+   | A | @ | 185.199.111.153 |
+   | CNAME | www | `<account>.github.io` |
+
+2. **Google Cloud → Google Auth Platform → Clients → the web client:** under *Authorized JavaScript origins*, add
+   `https://dataong.in` and `https://www.dataong.in`, then click **Save**.
+3. When DNS is live (usually within an hour): **Actions → Test & deploy to GitHub Pages → Run workflow**. Then go to
+   **Settings → Pages** and tick **Enforce HTTPS** (it becomes available a few minutes after the certificate is issued).
+
+Old test-account data: run **removeTestData** once in the Apps Script editor (`setup()` also does this). It deletes the
+`TEST_ACCOUNTS` Script Property and any test rows. Only `@rguktong.ac.in` accounts can sign in.
 
 ## Hiding who hosts the site
 
@@ -120,8 +127,8 @@ Be aware of what can still be seen:
 Options, from least to most private:
 
 1. **Custom domain on GitHub Pages:**
-   1. Create a DNS `CNAME` record from e.g. `reg.example.in` to `<account>.github.io`.
-   2. Add the repository variable `CUSTOM_DOMAIN = reg.example.in` and re-run the workflow.
+   1. Point the domain to GitHub Pages (see [Custom domain](#custom-domain-dataongin)).
+   2. Re-run the workflow (it writes the CNAME for `dataong.in`, or for the `CUSTOM_DOMAIN` variable if you set one).
    3. Tick **Enforce HTTPS** under **Settings → Pages**.
    4. Add `https://reg.example.in` to the OAuth client's *Authorized JavaScript origins*.
    5. Set `PUBLIC_URL` / `VITE_PUBLIC_URL` to `https://reg.example.in/`.
