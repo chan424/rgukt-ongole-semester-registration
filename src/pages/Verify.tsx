@@ -31,6 +31,7 @@ export function VerifyPage() {
             {res.regId ? (
               <>
                 <p className="muted" style={{ marginTop: 6 }}>Issued by the RGUKT Ongole semester registration portal.</p>
+                {res.test && <p style={{ marginTop: 8 }}><span className="testchip">TEST RECORD · not a valid student registration</span></p>}
                 <dl className="review" style={{ textAlign: 'left', marginTop: 20 }}>
                   <div><dt>Registration No.</dt><dd className="mono">{res.regId}</dd></div>
                   <div><dt>Student</dt><dd>{res.name} · <span className="mono">{res.studentId}</span></dd></div>
