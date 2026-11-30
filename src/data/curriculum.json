@@ -1,0 +1,974 @@
+{
+  "E2": {
+    "CSE": [
+      {
+        "code": "23BM2202",
+        "name": "Introduction to Operation Research",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "MANAGEMENT",
+        "id": "E2-CSE-01"
+      },
+      {
+        "code": "23CS2201",
+        "name": "Computer Organization & Architecture",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E2-CSE-02"
+      },
+      {
+        "code": "23CS2202",
+        "name": "Data Science with Python",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E2-CSE-03"
+      },
+      {
+        "code": "23CS2203",
+        "name": "Web Technologies",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E2-CSE-04"
+      },
+      {
+        "code": "23CS2204",
+        "name": "Compiler Design",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E2-CSE-05"
+      },
+      {
+        "code": "23CS2281",
+        "name": "Computer Organization & Architecture Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "CSE",
+        "id": "E2-CSE-06"
+      },
+      {
+        "code": "23CS2282",
+        "name": "Data Science with Python Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "CSE",
+        "id": "E2-CSE-07"
+      },
+      {
+        "code": "23CS2283",
+        "name": "Web Technologies Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "CSE",
+        "id": "E2-CSE-08"
+      }
+    ],
+    "AIML": [
+      {
+        "code": "25AI2201",
+        "name": "Web Technologies",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E2-AIML-01"
+      },
+      {
+        "code": "25AI2202",
+        "name": "Operating Systems",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E2-AIML-02"
+      },
+      {
+        "code": "25AI2203",
+        "name": "Machine Learning",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E2-AIML-03"
+      },
+      {
+        "code": "25AI2204",
+        "name": "Computer Networks",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E2-AIML-04"
+      },
+      {
+        "code": "25AI2205",
+        "name": "Artificial Intelligence",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E2-AIML-05"
+      },
+      {
+        "code": "25AI2281",
+        "name": "Operating Systems Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "CSE",
+        "id": "E2-AIML-06"
+      },
+      {
+        "code": "25AI2282",
+        "name": "Machine Learning Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "CSE",
+        "id": "E2-AIML-07"
+      },
+      {
+        "code": "25AI2283",
+        "name": "Web Technologies Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "CSE",
+        "id": "E2-AIML-08"
+      },
+      {
+        "code": "25MA2203",
+        "name": "Skill Development Course-II",
+        "credits": 1,
+        "type": "theory",
+        "offeredBy": "MATHS",
+        "id": "E2-AIML-09"
+      }
+    ],
+    "ECE": [
+      {
+        "code": "23EC2201",
+        "name": "Communication Systems-1",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "ECE",
+        "id": "E2-ECE-01"
+      },
+      {
+        "code": "23EC2202",
+        "name": "Digital System Design",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "ECE",
+        "id": "E2-ECE-02"
+      },
+      {
+        "code": "23EC2203",
+        "name": "Linear Integrated Circuits",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "ECE",
+        "id": "E2-ECE-03"
+      },
+      {
+        "code": "23EC2204",
+        "name": "Electromagnetic Waves and Guided Media",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "ECE",
+        "id": "E2-ECE-04"
+      },
+      {
+        "code": "23EC2285",
+        "name": "Robotics Laboratory",
+        "credits": 2.5,
+        "type": "lab",
+        "offeredBy": "ECE",
+        "id": "E2-ECE-05"
+      },
+      {
+        "code": "23EC2281",
+        "name": "Communication Systems-1 Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "ECE",
+        "id": "E2-ECE-06"
+      },
+      {
+        "code": "23EC2282",
+        "name": "Digital System Design Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "ECE",
+        "id": "E2-ECE-07"
+      },
+      {
+        "code": "23EC2283",
+        "name": "Linear Integrated Circuits Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "ECE",
+        "id": "E2-ECE-08"
+      },
+      {
+        "code": "23EC2205",
+        "name": "Foundations to Artificial Intelligence",
+        "credits": 1,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E2-ECE-09"
+      }
+    ],
+    "EEE": [
+      {
+        "code": "23EE2201",
+        "name": "Power Systems-I",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "EEE",
+        "id": "E2-EEE-01"
+      },
+      {
+        "code": "23EE2202",
+        "name": "Control Systems",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "EEE",
+        "id": "E2-EEE-02"
+      },
+      {
+        "code": "23EE2203",
+        "name": "Power Electronics",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "EEE",
+        "id": "E2-EEE-03"
+      },
+      {
+        "code": "23EE2204",
+        "name": "Machine Learning",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "EEE",
+        "id": "E2-EEE-04"
+      },
+      {
+        "code": "23EC2203",
+        "name": "Linear Integrated Circuits",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "ECE",
+        "id": "E2-EEE-05"
+      },
+      {
+        "code": "23EE2281",
+        "name": "Robotics Laboratory",
+        "credits": 1,
+        "type": "lab",
+        "offeredBy": "EEE",
+        "id": "E2-EEE-06"
+      },
+      {
+        "code": "23EE2282",
+        "name": "Control Systems Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "EEE",
+        "id": "E2-EEE-07"
+      },
+      {
+        "code": "23EE2283",
+        "name": "Power Electronics Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "EEE",
+        "id": "E2-EEE-08"
+      },
+      {
+        "code": "23EC2283",
+        "name": "Linear Integrated Circuits Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "ECE",
+        "id": "E2-EEE-09"
+      }
+    ],
+    "CIVIL": [
+      {
+        "code": "23CE2201",
+        "name": "Hydraulics Engineering",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "Civil",
+        "id": "E2-CIVIL-01"
+      },
+      {
+        "code": "23CE2202",
+        "name": "Environmental Engineering -I",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "Civil",
+        "id": "E2-CIVIL-02"
+      },
+      {
+        "code": "23CE2203",
+        "name": "GeoTechnical Engineering - I",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "Civil",
+        "id": "E2-CIVIL-03"
+      },
+      {
+        "code": "23CE2204",
+        "name": "Structural Analysis",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "Civil",
+        "id": "E2-CIVIL-04"
+      },
+      {
+        "code": "23CE2205",
+        "name": "Water Resource Engineering",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "Civil",
+        "id": "E2-CIVIL-05"
+      },
+      {
+        "code": "23MA2201",
+        "name": "Introduction to Probability and Statistics",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "Mathematics",
+        "id": "E2-CIVIL-06"
+      },
+      {
+        "code": "23CE2281",
+        "name": "Hydraulics Engineering - Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "Civil",
+        "id": "E2-CIVIL-07"
+      },
+      {
+        "code": "23CE2282",
+        "name": "GeoTechnical Engineering - Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "Civil",
+        "id": "E2-CIVIL-08"
+      }
+    ],
+    "MECH": [
+      {
+        "code": "23MA2201",
+        "name": "Probability and Statistics",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "S&H - Maths",
+        "id": "E2-MECH-01"
+      },
+      {
+        "code": "23ME2201",
+        "name": "Design of Machine Elements",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "Mechanical",
+        "id": "E2-MECH-02"
+      },
+      {
+        "code": "23ME2202",
+        "name": "Dynamics of Machinery",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "Mechanical",
+        "id": "E2-MECH-03"
+      },
+      {
+        "code": "23ME2203",
+        "name": "Fluid Mechanics & Hydraulic Machinery",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "Mechanical",
+        "id": "E2-MECH-04"
+      },
+      {
+        "code": "23ME2204",
+        "name": "Metal Cutting & Machine Tools",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "Mechanical",
+        "id": "E2-MECH-05"
+      },
+      {
+        "code": "23HS2201",
+        "name": "Biology for Engineers",
+        "credits": 0,
+        "type": "theory",
+        "offeredBy": "Mechanical",
+        "id": "E2-MECH-06"
+      },
+      {
+        "code": "23ME2282",
+        "name": "Fluid Mechanics & Hydraulic Machinery Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "Mechanical",
+        "id": "E2-MECH-07"
+      },
+      {
+        "code": "23ME2281",
+        "name": "Metal Cutting & Machine Tools Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "Mechanical",
+        "id": "E2-MECH-08"
+      }
+    ]
+  },
+  "E3": {
+    "CSE": [
+      {
+        "code": "23CS3201",
+        "name": "Cryptography and Networks Security",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E3-CSE-01"
+      },
+      {
+        "code": "23CS2202",
+        "name": "Machine Learning",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E3-CSE-02"
+      },
+      {
+        "code": "23CS32XX",
+        "name": "Distributed Operating System(Elective)",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "CSE",
+        "id": "E3-CSE-03"
+      },
+      {
+        "code": "NPTEL",
+        "name": "Objected Oriented System Development Using UML ,Java and Patterns",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "offeredBy": "CSE",
+        "id": "E3-CSE-04"
+      },
+      {
+        "code": "NPTEL",
+        "name": "Foundation of Deep learning:Concepts and Applications",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "offeredBy": "CSE",
+        "id": "E3-CSE-05"
+      },
+      {
+        "code": "23EG3283",
+        "name": "English Language Communications Skills Lab-III",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "ENGLISH",
+        "id": "E3-CSE-06"
+      },
+      {
+        "code": "23CS3235",
+        "name": "Mini Project",
+        "credits": 3,
+        "type": "project",
+        "offeredBy": "CSE",
+        "id": "E3-CSE-07"
+      },
+      {
+        "code": "23CS3203",
+        "name": "Career Development Course",
+        "credits": 0,
+        "type": "theory",
+        "offeredBy": "MATHS/CSE",
+        "id": "E3-CSE-08"
+      }
+    ],
+    "ECE": [
+      {
+        "code": "23EC32XX",
+        "name": "AI (Open Elective 1)",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "ECE",
+        "id": "E3-ECE-01"
+      },
+      {
+        "code": "23EC32XX",
+        "name": "ES(Subject Elective 2)",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "ECE",
+        "id": "E3-ECE-02"
+      },
+      {
+        "code": "23XX32XX",
+        "name": "PR (Subject Elective 1)",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "ECE",
+        "id": "E3-ECE-03"
+      },
+      {
+        "code": "23XX32XX",
+        "name": "LPS(Open Elective 2) or NPTEL",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "elective": true,
+        "offeredBy": "ECE",
+        "id": "E3-ECE-04"
+      },
+      {
+        "code": "23EC3291",
+        "name": "Mini Project-II",
+        "credits": 1.5,
+        "type": "project",
+        "offeredBy": "ECE",
+        "id": "E3-ECE-05"
+      },
+      {
+        "code": "23HS3201",
+        "name": "Career Development Course",
+        "credits": 0,
+        "type": "theory",
+        "offeredBy": "S &H",
+        "id": "E3-ECE-06"
+      },
+      {
+        "code": "23EG3283",
+        "name": "English-Language Communication skills Lab-III",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "S &H",
+        "id": "E3-ECE-07"
+      },
+      {
+        "code": "23HS3101",
+        "name": "Indian Constitution",
+        "credits": 0,
+        "type": "theory",
+        "offeredBy": "S &H",
+        "id": "E3-ECE-08"
+      }
+    ],
+    "EEE": [
+      {
+        "code": "23EE3204",
+        "name": "Elective-1: Power System Operation & Control",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "EEE",
+        "id": "E3-EEE-01"
+      },
+      {
+        "code": "23EE3205",
+        "name": "Elective-2: Non Conventional energy Sources",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "EEE",
+        "id": "E3-EEE-02"
+      },
+      {
+        "code": "NPTEL",
+        "name": "Open Elective-1:The Joy of Computing using Python",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "EEE",
+        "nptel": true,
+        "id": "E3-EEE-03"
+      },
+      {
+        "code": "NPTEL",
+        "name": "Open Elective-2: Smart Grid/ Introduction to Industry 4.0 and Industrial Internet of Things",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "EEE",
+        "nptel": true,
+        "id": "E3-EEE-04"
+      },
+      {
+        "code": "23EG3283",
+        "name": "English Language Communication skills lab-3",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "S&H",
+        "id": "E3-EEE-05"
+      },
+      {
+        "code": "23EE3292",
+        "name": "Mini Project-II",
+        "credits": 1,
+        "type": "project",
+        "offeredBy": "EEE",
+        "id": "E3-EEE-06"
+      },
+      {
+        "code": "23HS3201",
+        "name": "Indian Constitution",
+        "credits": 0,
+        "type": "theory",
+        "offeredBy": "S&H",
+        "id": "E3-EEE-07"
+      },
+      {
+        "code": "23HS3203",
+        "name": "Career Development Course",
+        "credits": 0,
+        "type": "theory",
+        "offeredBy": "S&H",
+        "id": "E3-EEE-08"
+      }
+    ],
+    "CIVIL": [
+      {
+        "code": "23CE3201",
+        "name": "Building Planning and Drawing",
+        "credits": 2.5,
+        "type": "theory",
+        "offeredBy": "Civil",
+        "id": "E3-CIVIL-01"
+      },
+      {
+        "code": "23CE3202",
+        "name": "Design of Steel Structures",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "Civil",
+        "id": "E3-CIVIL-02"
+      },
+      {
+        "code": "23CE3203",
+        "name": "Transportation Engineering-I",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "Civil",
+        "id": "E3-CIVIL-03"
+      },
+      {
+        "code": "23CE3204",
+        "name": "Estimating & Costing",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "Civil",
+        "id": "E3-CIVIL-04"
+      },
+      {
+        "code": "23CEXXXX",
+        "name": "Professional Elective Course–I",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "elective": true,
+        "offeredBy": "Civil (NPTEL",
+        "id": "E3-CIVIL-05"
+      },
+      {
+        "code": "23EG3283",
+        "name": "English Language Communication Skills Lab - I",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "English",
+        "id": "E3-CIVIL-06"
+      },
+      {
+        "code": "23CE3281",
+        "name": "Transportation Engineering - LAB",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "Civil",
+        "id": "E3-CIVIL-07"
+      },
+      {
+        "code": "23BM3204",
+        "name": "Personality and Professional Development Skills",
+        "credits": 1.5,
+        "type": "theory",
+        "offeredBy": "Management",
+        "id": "E3-CIVIL-08"
+      }
+    ],
+    "MECH": [
+      {
+        "code": "23ME3201",
+        "name": "Operations Research",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "Mechanical",
+        "id": "E3-MECH-01"
+      },
+      {
+        "code": "23ME3202",
+        "name": "Finite Element Methods",
+        "credits": 4,
+        "type": "theory",
+        "offeredBy": "Mechanical",
+        "id": "E3-MECH-02"
+      },
+      {
+        "code": "23ME3203",
+        "name": "Computer Aided Drawing/ Computer Aided Manufacturing",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "Mechanical",
+        "id": "E3-MECH-03"
+      },
+      {
+        "code": "23CS3224",
+        "name": "Artificial Intelligence and Machine Learning",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "CSE",
+        "id": "E3-MECH-04"
+      },
+      {
+        "code": "23ME3281",
+        "name": "Computer Aided Drawing/ Computer Aided Manufacturing Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "Mechanical",
+        "id": "E3-MECH-05"
+      },
+      {
+        "code": "23ME3282",
+        "name": "Computer Aided Engineering Lab",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "Mechanical",
+        "id": "E3-MECH-06"
+      },
+      {
+        "code": "23EG3283",
+        "name": "English Language Communication Skills Lab III",
+        "credits": 1.5,
+        "type": "lab",
+        "offeredBy": "S&H - English",
+        "id": "E3-MECH-07"
+      },
+      {
+        "code": "23ME3291",
+        "name": "Summer Internship",
+        "credits": 6,
+        "type": "project",
+        "offeredBy": "Mechanical",
+        "id": "E3-MECH-08"
+      }
+    ]
+  },
+  "E4": {
+    "CSE": [
+      {
+        "code": "NPTEL",
+        "name": "SOCIAL NETWORKS",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "offeredBy": "CSE(NPTEL)",
+        "id": "E4-CSE-01"
+      },
+      {
+        "code": "NPTEL",
+        "name": "HUMAN COMPUTER INTERACTION(IN ENGLISH)",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "offeredBy": "CSE(NPTEL)",
+        "id": "E4-CSE-02"
+      },
+      {
+        "code": "NPTEL/REGULAR",
+        "name": "FOUNDATION OF CYBER PHYSICAL SYSTEMS/SOFT SKILLS",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "offeredBy": "CSE(NPTEL)/ENGLISH",
+        "id": "E4-CSE-03"
+      },
+      {
+        "code": "23CS4238",
+        "name": "PROJECT-II",
+        "credits": 6,
+        "type": "project",
+        "offeredBy": "CSE",
+        "id": "E4-CSE-04"
+      },
+      {
+        "code": "23HS4299",
+        "name": "COMMUNITY SERVICE",
+        "credits": 2,
+        "type": "project",
+        "offeredBy": "CSE",
+        "id": "E4-CSE-05"
+      }
+    ],
+    "ECE": [
+      {
+        "code": "23EC42XX",
+        "name": "Elective-5 (NPTEL)",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "elective": true,
+        "id": "E4-ECE-01"
+      },
+      {
+        "code": "23XX42XX",
+        "name": "Open Elective-4 (Soft Skills) + NPTEL",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "elective": true,
+        "offeredBy": "S&H",
+        "id": "E4-ECE-02"
+      },
+      {
+        "code": "23HS4299",
+        "name": "Community Service",
+        "credits": 2,
+        "type": "project",
+        "offeredBy": "ECE",
+        "id": "E4-ECE-03"
+      },
+      {
+        "code": "23EC4294",
+        "name": "Project-II and Dissertation",
+        "credits": 6,
+        "type": "project",
+        "offeredBy": "ECE",
+        "id": "E4-ECE-04"
+      }
+    ],
+    "EEE": [
+      {
+        "code": "22EE4246",
+        "name": "Elective-5: Measurements and Instrumentation",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "EEE",
+        "nptel": true,
+        "id": "E4-EEE-01"
+      },
+      {
+        "code": "NPTEL",
+        "name": "Open Elective-4: Cloud Computing -NPTEL",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "elective": true,
+        "offeredBy": "EEE",
+        "id": "E4-EEE-02"
+      },
+      {
+        "code": "22HS4299",
+        "name": "Community Service",
+        "credits": 2,
+        "type": "project",
+        "offeredBy": "EEE",
+        "id": "E4-EEE-03"
+      },
+      {
+        "code": "22EE4290",
+        "name": "Project-II & Dissertation",
+        "credits": 6,
+        "type": "project",
+        "offeredBy": "EEE",
+        "id": "E4-EEE-04"
+      }
+    ],
+    "CIVIL": [
+      {
+        "code": "23CE42XX",
+        "name": "Professional Elective Course -5 (Advanced Concrete Technology)",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "elective": true,
+        "offeredBy": "Civil (NPTEL)",
+        "id": "E4-CIVIL-01"
+      },
+      {
+        "code": "23CE42XX",
+        "name": "Open Elective Course - 3/MOOC-2 (Air Pollution and Control)",
+        "credits": 3,
+        "type": "theory",
+        "nptel": true,
+        "elective": true,
+        "offeredBy": "Civil (NPTEL)",
+        "id": "E4-CIVIL-02"
+      },
+      {
+        "code": "23XX42XX",
+        "name": "Open Elective Course-4 (Soft Skills and Communication)",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "English",
+        "id": "E4-CIVIL-03"
+      },
+      {
+        "code": "23CE4292",
+        "name": "Project - 2",
+        "credits": 5,
+        "type": "project",
+        "offeredBy": "Civil",
+        "id": "E4-CIVIL-04"
+      },
+      {
+        "code": "23HS4299",
+        "name": "Community Services",
+        "credits": 2,
+        "type": "project",
+        "id": "E4-CIVIL-05"
+      }
+    ],
+    "MECH": [
+      {
+        "code": "23ME4201",
+        "name": "Non Destructive Testing",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "Mechanical",
+        "id": "E4-MECH-01"
+      },
+      {
+        "code": "23HS4203",
+        "name": "Soft skills",
+        "credits": 3,
+        "type": "theory",
+        "offeredBy": "S&H - English",
+        "id": "E4-MECH-02"
+      },
+      {
+        "code": "23ME4281",
+        "name": "Community Service",
+        "credits": 2,
+        "type": "project",
+        "offeredBy": "Mechanical",
+        "id": "E4-MECH-03"
+      },
+      {
+        "code": "23ME4293",
+        "name": "Project",
+        "credits": 6,
+        "type": "project",
+        "offeredBy": "Mechanical",
+        "id": "E4-MECH-04"
+      }
+    ]
+  }
+}
