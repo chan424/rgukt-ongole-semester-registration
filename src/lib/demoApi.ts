@@ -5,6 +5,9 @@ import {
   codeFromBytes,
   formatRegId,
   parseStudentEmail,
+  parseTestAccounts,
+  testLookup,
+  regSeq,
   roleFor,
   subjectsFor,
   validateRegistration,
@@ -15,6 +18,8 @@ import { sampleState } from './sampleData';
 import { ApiError, type Api, type AuditEntry, type RegistrationRecord, type RosterRow, type Session, type Settings } from './types';
 
 const curriculum = curriculumJson as Curriculum;
+// Preview only: a fake allow-listed test account. Live test accounts come from the TEST_ACCOUNTS Script Property.
+const tests = testLookup(parseTestAccounts({ 'tester@example.com': { dept: 'CSE', year: 'E2' } }));
 const KEY = 'rgukt-ongole-semreg-preview-v1';
 interface State {
   regs: RegistrationRecord[];
@@ -88,7 +93,7 @@ const emailOf = (s: Session) => {
   return s.token.slice(8);
 };
 function admin(s: Session) {
-  const role = roleFor(emailOf(s));
+  const role = roleFor(emailOf(s), tests);
   if (role.role !== 'super' && role.role !== 'hod') throw new ApiError('FORBIDDEN', 'Dashboard access is limited to the Dean office and HoDs.');
   return role;
 }
@@ -126,32 +131,36 @@ export const demoApi: Api = {
     if (g.verifyCode !== String(code).toUpperCase()) return { valid: false };
     return {
       valid: g.status === 'Registered', status: g.status, regId: g.regId, studentId: g.studentId, name: g.name, year: g.year, dept: g.dept,
-      totalCredits: g.totalCredits, subjects: g.subjects.map((x) => x.code), createdAt: g.createdAt, updatedAt: g.updatedAt,
+      totalCredits: g.totalCredits, subjects: g.subjects.map((x) => x.code), createdAt: g.createdAt, updatedAt: g.updatedAt, test: !!g.test,
     };
   },
   async me(s) {
     await wait(250);
     const email = emailOf(s);
-    const role = roleFor(email);
+    const role = roleFor(email, tests);
     const base = { email, name: s.name, picture: s.picture, role: role.role, depts: role.depts, settings: withOpen(load().settings), reason: role.reason };
     if (role.role !== 'student') return base;
     const g = active(email);
     if (g) await ensureCodes([g]);
-    return { ...base, identity: parseStudentEmail(email, curriculum), registration: g };
+    return { ...base, identity: parseStudentEmail(email, curriculum, tests), registration: g };
   },
   async register(s, input) {
     await wait(1600);
     const email = emailOf(s);
     if (!withOpen(load().settings).isOpenNow) throw new ApiError('CLOSED', 'Registration is closed right now. Please contact the Dean office.');
-    const who = parseStudentEmail(email, curriculum);
+    const who = parseStudentEmail(email, curriculum, tests);
     const v = validateRegistration(input, who, curriculum);
     if (!v.ok || !v.value) throw new ApiError('INVALID', 'Please correct the highlighted fields.', v.errors);
     const dup = active(email);
     if (dup) throw new ApiError('DUPLICATE', `You have already registered for ${ACADEMIC.semesterLabel} (${dup.regId}).`);
     const st = load();
-    const seq = st.regs.filter((x) => x.dept === v.value!.dept && x.year === who.yearCode).length + 1;
+    const same = st.regs.filter((x) => x.termKey === ACADEMIC.termKey && x.dept === v.value!.dept && x.year === who.yearCode);
+    const seq = who.isTest
+      ? 'T' + String(same.filter((x) => x.test).length + 1).padStart(3, '0')
+      : Math.max(0, ...same.map((x) => regSeq(x.regId))) + 1;
     const g: RegistrationRecord = {
       regId: formatRegId(v.value.dept, who.yearCode!, seq),
+      test: !!who.isTest,
       termKey: ACADEMIC.termKey,
       createdAt: new Date().toISOString(),
       email,
@@ -168,7 +177,7 @@ export const demoApi: Api = {
     };
     g.verifyCode = await sign(g);
     st.regs.push(g);
-    if (!st.roster.some((r) => r.studentId === who.id)) st.roster.push({ studentId: who.id, name: g.name, year: g.year, dept: g.dept });
+    if (!who.isTest && !st.roster.some((r) => r.studentId === who.id)) st.roster.push({ studentId: who.id, name: g.name, year: g.year, dept: g.dept });
     save();
     return { registration: g, pdfBase64: null };
   },
@@ -211,7 +220,7 @@ export const demoApi: Api = {
     await wait(700);
     const role = sup(s);
     const g = find(regId);
-    const who = parseStudentEmail(g.email, curriculum);
+    const who = parseStudentEmail(g.email, curriculum, tests);
     const dept = patch.dept || g.dept;
     const ids = patch.subjectIds || subjectsFor(curriculum, g.year, dept).filter((x) => g.subjects.some((y) => y.code === x.code && y.name === x.name)).map((x) => x.id);
     const v = validateRegistration({ dept, name: patch.name ?? g.name, mobile: patch.mobile ?? g.mobile, subjectIds: ids, declaration: true }, who, curriculum);

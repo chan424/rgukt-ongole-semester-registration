@@ -73,6 +73,7 @@ export interface Verification {
   subjects?: string[];
   createdAt?: string;
   updatedAt?: string;
+  test?: boolean;
 }
 export interface RegistrationPatch {
   name?: string;

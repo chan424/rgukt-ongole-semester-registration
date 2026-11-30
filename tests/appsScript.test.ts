@@ -59,7 +59,7 @@ function makeEnv() {
   const blob = (bytes: number[], nm = 'x') => { const b: any = { name: nm, getBytes: () => bytes, setName: (n: string) => { b.name = n; return b; }, getName: () => b.name }; return b; };
   const tokens: Record<string, any> = {};
   const ctx: any = {
-    console: { log: () => {}, error: () => {} },
+    console: { log: () => {}, error: () => {}, warn: () => {} },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => (k in props ? props[k] : null), setProperty: (k: string, v: string) => (props[k] = v) }) },
     CacheService: { getScriptCache: () => ({ get: (k: string) => cache.get(k) ?? null, put: (k: string, v: string) => cache.set(k, v), remove: (k: string) => cache.delete(k) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
@@ -72,6 +72,7 @@ function makeEnv() {
     },
     Utilities: {
       DigestAlgorithm: { SHA_256: 'sha256' },
+      Charset: { UTF_8: 'utf8' },
       computeDigest: (_: string, s: string) => [...createHash('sha256').update(s).digest()].map((b) => (b > 127 ? b - 256 : b)),
       computeHmacSha256Signature: (v: string, k: string) => [...createHmac('sha256', k).update(v).digest()].map((b) => (b > 127 ? b - 256 : b)),
       base64Encode: (b: number[]) => Buffer.from(b.map((x) => (x + 256) % 256)).toString('base64'),
@@ -187,5 +188,74 @@ describe('Apps Script backend (Code.gs)', () => {
     env.post({ action: 'adminSettings', idToken: env.login('ncs@rguktong.ac.in'), settings: { open: false, announcement: 'Closed for maintenance' } });
     expect(env.post({ action: 'config' }).data.settings).toMatchObject({ isOpenNow: false, announcement: 'Closed for maintenance' });
     expect(env.post({ action: 'register', idToken: env.login('o231042@rguktong.ac.in'), registration: { ...form, dept: 'CSE', subjectIds: cur.E2.CSE.map((s: any) => s.id) } })).toMatchObject({ ok: false, code: 'CLOSED' });
+  });
+
+  it('allow-listed test account: seeded by setup() as a hash, signs in without hd, pinned to CSE E2, marked TEST', () => {
+    // setup() seeds one hashed entry; the address itself is never stored in code or in the seed
+    expect(Object.keys(JSON.parse(env.props.TEST_ACCOUNTS))).toEqual([expect.stringMatching(/^sha256:[0-9a-f]{64}$/)]);
+    expect(env.props.TEST_ACCOUNTS).not.toContain('@');
+    const TESTER = 'tester.account@gmail.com';
+    env.props.TEST_ACCOUNTS = JSON.stringify({ ['sha256:' + createHash('sha256').update(TESTER).digest('hex')]: { dept: 'CSE', year: 'E2', id: 'TEST-CSE-E2' } });
+    const tok = env.login(TESTER, { hd: undefined });
+    const me = env.post({ action: 'me', idToken: tok });
+    expect(me.data).toMatchObject({ role: 'student', identity: { id: 'TEST-CSE-E2', yearCode: 'E2', batchLabel: 'O23', isTest: true, lockedDept: 'CSE', eligible: true } });
+    const e2 = cur.E2.CSE.map((s: any) => s.id);
+    const wrong = env.post({ action: 'register', idToken: tok, registration: { ...form, dept: 'ECE', subjectIds: cur.E2.ECE.map((s: any) => s.id) } });
+    expect(wrong).toMatchObject({ ok: false, code: 'INVALID' });
+    expect(wrong.fields.dept).toMatch(/test account/i);
+    const r = env.post({ action: 'register', idToken: tok, registration: { ...form, subjectIds: e2 } });
+    expect(r.data.registration).toMatchObject({ regId: 'ONG-202627-S2-CSE-E2-T001', studentId: 'TEST-CSE-E2', year: 'E2', test: true });
+    expect(env.sheets.get('Registrations')![1][19]).toBe('TEST');
+    expect(env.sent[0].subject).toMatch(/^\[TEST\]/);
+    // a real CSE E2 student is numbered 0001 - the test record does not consume real numbers
+    const real = env.post({ action: 'register', idToken: env.login('o231042@rguktong.ac.in'), registration: { ...form, subjectIds: e2 } });
+    expect(real.data.registration.regId).toBe('ONG-202627-S2-CSE-E2-0001');
+    // super admin resets it, the tester can register again
+    const sup = env.login('da@rguktong.ac.in');
+    expect(env.post({ action: 'adminData', idToken: sup }).data.regs.find((x: any) => x.test).regId).toBe('ONG-202627-S2-CSE-E2-T001');
+    expect(env.post({ action: 'adminDelete', idToken: sup, regId: 'ONG-202627-S2-CSE-E2-T001', reason: 'retest' }).ok).toBe(true);
+    expect(env.post({ action: 'register', idToken: tok, registration: { ...form, subjectIds: e2 } }).ok).toBe(true);
+    // any other non-college account is rejected, and clearing the property locks the test account out
+    expect(env.post({ action: 'me', idToken: env.login('someone@gmail.com', { hd: undefined }) })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    env.props.TEST_ACCOUNTS = '{}';
+    expect(env.post({ action: 'me', idToken: env.login(TESTER, { hd: undefined, n: 2 }) })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    env.props.TEST_ACCOUNTS = 'not json';
+    expect(env.post({ action: 'me', idToken: env.login(TESTER, { hd: undefined, n: 3 }) })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+  });
+
+  it('a gmail token claiming the college hd, or a college email without hd, is rejected', () => {
+    expect(env.post({ action: 'me', idToken: env.login('o224417@gmail.com') })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in', { exp: String(Math.floor(Date.now() / 1000) - 10) }) })).toMatchObject({ ok: false, code: 'AUTH' });
+    expect(env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in', { iss: 'evil.example' }) })).toMatchObject({ ok: false, code: 'AUTH' });
+  });
+
+  it('registration numbers never repeat after a delete', () => {
+    const a = env.post({ action: 'register', idToken: env.login('o224417@rguktong.ac.in'), registration: form }).data.registration;
+    const b = env.post({ action: 'register', idToken: env.login('o224418@rguktong.ac.in'), registration: form }).data.registration;
+    expect([a.regId, b.regId]).toEqual(['ONG-202627-S2-CSE-E3-0001', 'ONG-202627-S2-CSE-E3-0002']);
+    env.post({ action: 'adminDelete', idToken: env.login('ncs@rguktong.ac.in'), regId: b.regId, reason: 'dup' });
+    const c = env.post({ action: 'register', idToken: env.login('o224419@rguktong.ac.in'), registration: form }).data.registration;
+    expect(c.regId).toBe('ONG-202627-S2-CSE-E3-0003');
+  });
+
+  it('escapes spreadsheet formulas, hides internal errors and rejects unknown actions', () => {
+    env.post({ action: 'adminSettings', idToken: env.login('ncs@rguktong.ac.in'), settings: { open: true, announcement: '=HYPERLINK("http://evil","x")' } });
+    expect(env.sheets.get('Settings')!.find((r) => r[0] === 'announcement')![1]).toBe('\'=HYPERLINK("http://evil","x")');
+    env.post({ action: 'adminDelete', idToken: env.login('ncs@rguktong.ac.in'), regId: 'nope', reason: '+cmd|calc' });
+    for (const row of env.sheets.get('Audit')!.slice(1)) for (const c of row) if (typeof c === 'string') expect(c).not.toMatch(/^[=+\-@]/);
+    expect(env.post({ action: 'eval', idToken: env.login('ncs@rguktong.ac.in') })).toMatchObject({ ok: false, code: 'BAD_REQUEST' });
+    delete env.props.GOOGLE_CLIENT_ID;
+    const r = env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in') });
+    expect(r).toMatchObject({ ok: false, code: 'UNAVAILABLE' });
+    expect(r.error).not.toMatch(/GOOGLE_CLIENT_ID|setup/);
+  });
+
+  it('verification links only appear when PUBLIC_URL is configured', () => {
+    const tok = env.login('o224417@rguktong.ac.in');
+    env.post({ action: 'register', idToken: tok, registration: form });
+    expect(env.sent[0].body).not.toMatch(/https?:\/\//);
+    env.props.PUBLIC_URL = 'https://reg.example.edu/';
+    env.post({ action: 'resendMine', idToken: tok });
+    expect(env.sent[1].body).toMatch(/https:\/\/reg\.example\.edu\/#\/verify\/ONG-202627-S2-CSE-E3-0001\?c=/);
   });
 });
