@@ -36,6 +36,7 @@ export interface RegistrationRecord {
   verifyCode: string;
   emailStatus?: string;
   pdfFileId?: string;
+  test?: boolean; // record created by an allow-listed test account
 }
 
 const esc = (s: unknown) =>
@@ -97,11 +98,13 @@ export function registrationHtml(
   .sig { font-size: 9.5pt; color: #333; padding-top: 26px; }
   .tiny { font-size: 8pt; color: #555; }
   @media screen { body { padding: 18px 22px; max-width: 820px; margin: 0 auto; } }
+  .testrec { color: #fff; background: #b4232a; font-size: 10.5pt; font-weight: bold; text-align: center; padding: 5px; margin-bottom: 6px; letter-spacing: .5px; }
   .preview { color: #b4532a; font-size: 9pt; text-align: center; border: 1px dashed #b4532a; padding: 3px; margin-bottom: 6px; }
 </style></head><body>
 ${opts.preview ? '<div class="preview">PREVIEW / DEMO COPY - generated from sample data, not an official registration.</div>' : ''}
+${r.test ? '<div class="testrec">TEST RECORD &middot; created by a test account &middot; NOT A VALID STUDENT REGISTRATION</div>' : ''}
 <table class="head" width="100%"><tr>
-  <td width="96" style="text-align:left"><img src="${opts.logoDataUri}" width="90" alt="RGUKT"></td>
+  <td width="96" style="text-align:left"><img src="${esc(opts.logoDataUri)}" width="90" alt="RGUKT"></td>
   <td style="text-align:center">
     <div class="uni">${esc(LETTERHEAD.university)}</div>
     <div class="sub">${esc(LETTERHEAD.act)}</div>
@@ -131,11 +134,13 @@ ${ins}
 <p class="decl">${esc(DECLARATION)}</p>
 <p class="decl">&#9745; Accepted online by the student at the time of registration (${esc(fmtDateTime(r.createdAt))}).</p>
 <table class="foot" width="100%" style="margin-top:14px"><tr>
-  <td width="96"><img src="${opts.qrDataUri}" width="88" height="88" alt="QR"></td>
+  <td width="96"><img src="${esc(opts.qrDataUri)}" width="88" height="88" alt="QR"></td>
   <td style="padding-left:8px">
     <div class="tiny"><b>Verification code:</b> <span class="mono">${esc(r.verifyCode)}</span></div>
-    <div class="tiny">Scan the QR or open the link below to verify this registration:</div>
-    <div class="tiny mono">${esc(opts.verifyUrl)}</div>
+    ${opts.verifyUrl
+      ? `<div class="tiny">Scan the QR or open the link below to verify this registration:</div>
+    <div class="tiny mono">${esc(opts.verifyUrl)}</div>`
+      : '<div class="tiny">Verify this registration on the semester registration portal (Verify a form) with the number and code above.</div>'}
     <div class="sig">Signature of the Student: ____________________</div>
   </td>
   <td width="250" style="text-align:right">
