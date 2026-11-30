@@ -1,0 +1,66 @@
+name: Test & deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Typecheck, unit tests & backend tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: TypeScript
+        run: npx tsc -b --noEmit
+      - name: Unit + Apps Script backend tests (year detection, roles, validation, curriculum, auth, duplicates, scoping)
+        run: npm test
+      - name: apps-script/Code.gs is in sync with src/shared
+        run: npm run build:gs && git diff --exit-code apps-script/Code.gs
+
+  deploy:
+    name: Build & publish
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      # Public identifiers (not secrets): Settings > Secrets and variables > Actions > Variables (see SETUP.md)
+      VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      VITE_APPS_SCRIPT_URL: ${{ vars.VITE_APPS_SCRIPT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: |
+          npm run build
+          touch dist/.nojekyll
+          # All pages are hash routes (/#/...); unknown paths go back to the home page.
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>RGUKT Ongole Semester Registration</title><script>var r=location.pathname.indexOf("/${{ github.event.repository.name }}/")===0?"/${{ github.event.repository.name }}/":"/";location.replace(r+location.search+location.hash)</script>' > dist/404.html
+          if [ -n "$VITE_GOOGLE_CLIENT_ID" ] && [ -n "$VITE_APPS_SCRIPT_URL" ]; then echo "Mode: LIVE"; else echo "Mode: PREVIEW (add the two repository variables to go live)"; fi
+      - name: Publish to gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          force_orphan: true
+          cname: ${{ vars.CUSTOM_DOMAIN }}
+          commit_message: 'deploy: ${{ github.sha }}'
