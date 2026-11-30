@@ -1757,14 +1757,12 @@ var Core = (() => {
     normalizeMobile: () => normalizeMobile,
     normalizeName: () => normalizeName,
     parseStudentEmail: () => parseStudentEmail,
-    parseTestAccounts: () => parseTestAccounts,
     qrDataUri: () => qrDataUri,
     regSeq: () => regSeq,
     registrationHtml: () => registrationHtml,
     roleFor: () => roleFor,
     subjectsFor: () => subjectsFor,
     sumCredits: () => sumCredits,
-    testLookup: () => testLookup,
     validateRegistration: () => validateRegistration,
     verifyPayload: () => verifyPayload
   });
@@ -1811,47 +1809,11 @@ var Core = (() => {
     [`hodme@${DOMAIN}`]: ["MECH"],
     [`hodeee@${DOMAIN}`]: ["EEE"]
   };
-  var TEST_EMAIL_RE = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,180}\.[a-z]{2,24}$/;
-  function parseTestAccounts(raw) {
-    let obj = raw;
-    if (typeof raw === "string") {
-      try {
-        obj = JSON.parse(raw || "{}");
-      } catch {
-        return {};
-      }
-    }
-    const out = {};
-    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return out;
-    for (const [k0, v0] of Object.entries(obj).slice(0, 25)) {
-      const k = String(k0).trim().toLowerCase();
-      if (!(TEST_EMAIL_RE.test(k) || /^sha256:[0-9a-f]{64}$/.test(k))) continue;
-      const v = v0 || {};
-      const dept = String(v.dept || "").toUpperCase();
-      const year = String(v.year || "").toUpperCase();
-      if (!deptByCode(dept) || !YEAR_LABEL[year] || year === "E1") continue;
-      if (k.endsWith("@" + DOMAIN) && (SUPER_ADMINS.includes(k) || HOD_SCOPE[k])) continue;
-      const id = String(v.id || `TEST-${dept}-${year}`).toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
-      out[k] = { dept, year, id: id.startsWith("TEST-") ? id : `TEST-${id}`.slice(0, 24) };
-    }
-    return out;
-  }
-  function testLookup(accounts, hash) {
-    const keys = Object.keys(accounts);
-    if (!keys.length) return () => null;
-    const hashed = keys.some((k) => k.startsWith("sha256:"));
-    return (raw) => {
-      const email = String(raw || "").trim().toLowerCase();
-      if (!email) return null;
-      return accounts[email] || (hashed && hash ? accounts["sha256:" + hash(email)] || null : null);
-    };
-  }
-  function roleFor(rawEmail, tests) {
+  function roleFor(rawEmail) {
     const email = String(rawEmail || "").trim().toLowerCase();
     if (email.length > 254) return { role: "rejected", email: "", depts: [], reason: "Invalid account." };
     if (SUPER_ADMINS.includes(email)) return { role: "super", email, depts: ["*"] };
     if (HOD_SCOPE[email]) return { role: "hod", email, depts: HOD_SCOPE[email].slice() };
-    if (tests && tests(email)) return { role: "student", email, depts: [] };
     if (!email.endsWith("@" + DOMAIN)) {
       return { role: "rejected", email, depts: [], reason: `Please sign in with your @${DOMAIN} account.` };
     }
@@ -1867,30 +1829,8 @@ var Core = (() => {
   function engineeringYear(batch, startYear = ACADEMIC.startYear) {
     return startYear % 100 - batch - 1;
   }
-  function parseStudentEmail(rawEmail, curriculum, tests) {
+  function parseStudentEmail(rawEmail, curriculum) {
     const email = String(rawEmail || "").trim().toLowerCase();
-    const t = tests ? tests(email) : null;
-    if (t) {
-      const yearNum2 = Number(t.year.slice(1));
-      const batch2 = ACADEMIC.startYear % 100 - yearNum2 - 1;
-      const published2 = curriculum ? Object.keys(curriculum) : ["E2", "E3", "E4"];
-      const ok = published2.includes(t.year);
-      return {
-        ok: true,
-        email,
-        id: t.id,
-        campus: "Ongole",
-        batch: batch2,
-        batchLabel: `O${String(batch2).padStart(2, "0")}`,
-        yearNum: yearNum2,
-        yearCode: t.year,
-        yearLabel: YEAR_LABEL[t.year],
-        eligible: ok,
-        isTest: true,
-        lockedDept: t.dept,
-        ...ok ? {} : { reason: `Subjects for ${YEAR_LABEL[t.year]} are not part of this registration.` }
-      };
-    }
     const base = {
       ok: false,
       email,
@@ -1950,7 +1890,6 @@ var Core = (() => {
   };
   var MOBILE_RE = /^[6-9]\d{9}$/;
   function validateRegistration(input, student, c) {
-    var _a;
     const errors = {};
     if (!student.ok || !student.eligible || !student.yearCode) {
       errors.student = student.reason || "This account is not eligible for semester registration.";
@@ -1958,8 +1897,6 @@ var Core = (() => {
     const dept = String(input.dept || "").toUpperCase().slice(0, 12);
     const all = subjectsFor(c, student.yearCode, dept);
     if (!deptByCode(dept)) errors.dept = "Please choose your department.";
-    else if (student.lockedDept && dept !== student.lockedDept)
-      errors.dept = `This test account can only register for ${((_a = deptByCode(student.lockedDept)) == null ? void 0 : _a.short) || student.lockedDept}.`;
     else if (!all.length) errors.dept = "Subjects for this year and department are not yet published.";
     const name = normalizeName(String(input.name || "").slice(0, 200));
     if (!name) errors.name = "Enter your name exactly as printed on your 10th class marks memo.";
@@ -1975,7 +1912,7 @@ var Core = (() => {
     const ok = Object.keys(errors).length === 0;
     return ok ? { ok, errors, value: { dept, name, mobile, subjects: chosen, totalCredits: sumCredits(chosen) } } : { ok, errors };
   }
-  var formatRegId = (dept, year, seq) => `ONG-${ACADEMIC.ayShort.replace("-", "")}-S${ACADEMIC.semester}-${dept}-${year}-${typeof seq === "number" ? String(seq).padStart(4, "0") : seq}`;
+  var formatRegId = (dept, year, seq) => `ONG-${ACADEMIC.ayShort.replace("-", "")}-S${ACADEMIC.semester}-${dept}-${year}-${String(seq).padStart(4, "0")}`;
   var regSeq = (regId) => {
     const m = /-(\d{4,})$/.exec(String(regId || ""));
     return m ? parseInt(m[1], 10) : 0;
@@ -2065,11 +2002,9 @@ var Core = (() => {
   .sig { font-size: 9.5pt; color: #333; padding-top: 26px; }
   .tiny { font-size: 8pt; color: #555; }
   @media screen { body { padding: 18px 22px; max-width: 820px; margin: 0 auto; } }
-  .testrec { color: #fff; background: #b4232a; font-size: 10.5pt; font-weight: bold; text-align: center; padding: 5px; margin-bottom: 6px; letter-spacing: .5px; }
   .preview { color: #b4532a; font-size: 9pt; text-align: center; border: 1px dashed #b4532a; padding: 3px; margin-bottom: 6px; }
 </style></head><body>
 ${opts.preview ? '<div class="preview">PREVIEW / DEMO COPY - generated from sample data, not an official registration.</div>' : ""}
-${r.test ? '<div class="testrec">TEST RECORD &middot; created by a test account &middot; NOT A VALID STUDENT REGISTRATION</div>' : ""}
 <table class="head" width="100%"><tr>
   <td width="96" style="text-align:left"><img src="${esc(opts.logoDataUri)}" width="90" alt="RGUKT"></td>
   <td style="text-align:center">
@@ -3120,7 +3055,7 @@ var APP = {
   ROSTER_SHEET: 'Roster',
   REG_HEADERS: ['Registration ID', 'Timestamp', 'Email', 'Student ID', 'Name', 'Mobile', 'Year', 'Department', 'Semester',
     'Subject Codes', 'Total Credits', 'Status', 'Subject Names', 'Subjects JSON', 'Verify Code', 'PDF File ID',
-    'Email Status', 'Updated At', 'Updated By', 'Test'],
+    'Email Status', 'Updated At', 'Updated By'],
   CUR_HEADERS: ['Year', 'Department', 'Subject ID', 'Code', 'Name', 'Credits', 'Type', 'Offered By', 'NPTEL', 'Elective', 'Active'],
   AUDIT_HEADERS: ['Timestamp', 'Actor', 'Action', 'Registration ID', 'Details'],
   ROSTER_HEADERS: ['Student ID', 'Name', 'Year', 'Department'],
@@ -3130,12 +3065,9 @@ var APP = {
   // Public defaults so the owner does not have to type Script Properties. A Script Property with the
   // same name always wins (set PUBLIC_URL to "none" to print only the verification code).
   DEFAULT_GOOGLE_CLIENT_ID: '406293612411-v4o1qi0gtgitjubq2hc9vtai9suhd96a.apps.googleusercontent.com',
-  DEFAULT_PUBLIC_URL: 'https://chan424.github.io/rgukt-ongole-semester-registration/',
+  DEFAULT_PUBLIC_URL: 'https://dataong.in/',
   MAX_BODY: 2500000, // bytes; the roster upload is the largest legitimate request
   CONFIG_PER_MIN: 900, // unauthenticated, across all visitors (Apps Script cannot see client IPs)
-  // Seeded into the TEST_ACCOUNTS Script Property by setup() the first time only. Stored as a SHA-256
-  // hash so the address is not published in this file. Edit/clear the property to change it (SETUP.md).
-  SEED_TEST_ACCOUNTS: { 'sha256:6b4d005a1171ecd99f2ccc3d795916dbee592f43bc06bd9efe5fe8edea3cce6f': { dept: 'CSE', year: 'E2', id: 'TEST-CSE-E2' } },
 };
 var ACTIONS = { me: 1, register: 1, myPdf: 1, resendMine: 1, adminData: 1, adminPdf: 1, adminZip: 1, adminUpdate: 1, adminDelete: 1,
   adminReopen: 1, adminResend: 1, adminSettings: 1, adminRoster: 1, adminAudit: 1 };
@@ -3150,14 +3082,6 @@ function appUrl_() {
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?(\/[\w.~%\/-]*)?$/i.test(u)) return '';
   return /\/$/.test(u) ? u : u + '/';
 }
-var tests__ = null;
-/** Allow-listed test accounts (Script Property TEST_ACCOUNTS). Fails closed on bad JSON. */
-function tests_() {
-  if (tests__) return tests__;
-  var acc = Core.parseTestAccounts(prop_('TEST_ACCOUNTS', '{}'));
-  tests__ = Core.testLookup(acc, function (email) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, email, Utilities.Charset.UTF_8)); });
-  return tests__;
-}
 /** Never let user-supplied text become a spreadsheet formula. */
 function cell_(v) { return Core.cellSafe(v); }
 
@@ -3169,7 +3093,6 @@ function doGet(e) {
 }
 
 function doPost(e) {
-  tests__ = null; // re-read TEST_ACCOUNTS on every request
   return json_(safe_(function () {
     var raw = (e && e.postData && e.postData.contents) || '{}';
     if (raw.length > APP.MAX_BODY) throw fail_('BAD_REQUEST', 'Request too large.');
@@ -3182,7 +3105,7 @@ function doPost(e) {
     if (!ACTIONS[a]) throw fail_('BAD_REQUEST', 'Unknown action.');
     var user = verifyIdToken_(body.idToken);
     rateLimit_(user.email, 'any', APP.RATE_PER_MIN, 60);
-    var role = Core.roleFor(user.email, tests_());
+    var role = Core.roleFor(user.email);
     if (role.role === 'rejected') throw fail_('FORBIDDEN', role.reason);
     switch (a) {
       case 'me': return me_(user, role);
@@ -3240,7 +3163,7 @@ function verifyIdToken_(tok) {
   if (!email || email.length > 254 || String(p.email_verified) !== 'true') throw fail_('AUTH', again);
   var hd = String(p.hd || '').toLowerCase();
   var college = hd === Core.DOMAIN && /@rguktong\.ac\.in$/.test(email);
-  if (!college && !tests_()(email)) throw fail_('FORBIDDEN', 'Please sign in with your @' + Core.DOMAIN + ' account.');
+  if (!college) throw fail_('FORBIDDEN', 'Please sign in with your @' + Core.DOMAIN + ' account.');
   var user = { email: email, name: String(p.name || '').slice(0, 120), picture: /^https:\/\/[a-z0-9.-]*googleusercontent\.com\//.test(String(p.picture || '')) ? String(p.picture) : '' };
   cache.put(key, JSON.stringify(user), Math.max(30, Math.min(1800, Number(p.exp) - now - 30)));
   return user;
@@ -3274,14 +3197,14 @@ function regFromRow_(r) {
     regId: String(r[0]), createdAt: toIso_(r[1]), email: String(r[2]), studentId: String(r[3]), name: String(r[4]),
     mobile: String(r[5]), year: String(r[6]), dept: String(r[7]), termKey: String(r[8]), subjects: subjects,
     totalCredits: Number(r[10]), status: String(r[11]), verifyCode: String(r[14]), pdfFileId: String(r[15] || ''),
-    emailStatus: String(r[16] || ''), updatedAt: toIso_(r[17]), updatedBy: String(r[18] || ''), test: String(r[19] || '').toUpperCase() === 'TEST', _row: r._row,
+    emailStatus: String(r[16] || ''), updatedAt: toIso_(r[17]), updatedBy: String(r[18] || ''), _row: r._row,
   };
 }
 function rowFromReg_(g) {
   return [g.regId, new Date(g.createdAt), g.email, g.studentId, g.name, "'" + g.mobile, g.year, g.dept, g.termKey,
     g.subjects.map(function (s) { return s.code; }).join(', '), g.totalCredits, g.status,
     g.subjects.map(function (s) { return s.name; }).join('; '), JSON.stringify(g.subjects), g.verifyCode, g.pdfFileId || '',
-    g.emailStatus || '', g.updatedAt ? new Date(g.updatedAt) : '', g.updatedBy || '', g.test ? 'TEST' : ''].map(cell_);
+    g.emailStatus || '', g.updatedAt ? new Date(g.updatedAt) : '', g.updatedBy || ''].map(cell_);
 }
 function toIso_(v) { if (!v) return ''; var d = v instanceof Date ? v : new Date(v); return isNaN(d.getTime()) ? '' : d.toISOString(); }
 function allRegs_() { return rowsOf_(APP.REG_SHEET).map(regFromRow_).filter(function (g) { return g.regId; }); }
@@ -3349,22 +3272,16 @@ function verify_(p) {
   var g = allRegs_().filter(function (x) { return x.regId === id; })[0];
   if (!g || !code || g.verifyCode !== code) return { valid: false };
   return { valid: g.status === ACTIVE, status: g.status, regId: g.regId, studentId: g.studentId, name: g.name, year: g.year,
-    dept: g.dept, totalCredits: g.totalCredits, subjects: g.subjects.map(function (s) { return s.code; }), createdAt: g.createdAt, updatedAt: g.updatedAt, test: !!g.test };
+    dept: g.dept, totalCredits: g.totalCredits, subjects: g.subjects.map(function (s) { return s.code; }), createdAt: g.createdAt, updatedAt: g.updatedAt };
 }
 
 // ---------------------------------- Student ----------------------------------------
 /**
  * Registration numbers never repeat, even after a delete: a per-(term, dept, year) counter in Script
  * Properties is combined with the highest number already in the sheet. Must be called inside the lock.
- * Test accounts get ...-T001, -T002 (separate sequence, so real numbering is untouched).
  */
-function nextRegId_(regs, dept, year, isTest) {
+function nextRegId_(regs, dept, year) {
   var same = regs.filter(function (x) { return x.termKey === Core.ACADEMIC.termKey && x.dept === dept && x.year === year; });
-  if (isTest) {
-    var t = 0;
-    same.forEach(function (x) { var m = /-T(\d+)$/.exec(x.regId); if (m) t = Math.max(t, parseInt(m[1], 10)); });
-    return Core.formatRegId(dept, year, 'T' + ('00' + (t + 1)).slice(-3));
-  }
   var key = 'SEQ:' + Core.ACADEMIC.termKey + ':' + dept + ':' + year, p = props_();
   var n = Number(p.getProperty(key) || 0);
   same.forEach(function (x) { n = Math.max(n, Core.regSeq(x.regId)); });
@@ -3375,7 +3292,7 @@ function nextRegId_(regs, dept, year, isTest) {
 function me_(user, role) {
   var out = { email: user.email, name: user.name, picture: user.picture, role: role.role, depts: role.depts, settings: settings_() };
   if (role.role === 'student') {
-    out.identity = Core.parseStudentEmail(user.email, curriculum_(), tests_());
+    out.identity = Core.parseStudentEmail(user.email, curriculum_());
     out.registration = publicReg_(activeRegFor_(user.email));
   }
   return out;
@@ -3387,7 +3304,7 @@ function register_(user, body) {
   var st = settings_();
   if (!st.isOpenNow) throw fail_('CLOSED', 'Registration is closed right now. Please contact the Dean office.');
   var cur = curriculum_();
-  var who = Core.parseStudentEmail(user.email, cur, tests_());
+  var who = Core.parseStudentEmail(user.email, cur);
   var input = body.registration && typeof body.registration === 'object' ? body.registration : {};
   var v = Core.validateRegistration({ dept: input.dept, name: input.name, mobile: input.mobile, subjectIds: input.subjectIds, declaration: input.declaration === true }, who, cur);
   if (!v.ok) { var e = fail_('INVALID', 'Please correct the highlighted fields.'); e.fields = v.errors; throw e; }
@@ -3399,10 +3316,10 @@ function register_(user, body) {
     var dup = regs.filter(function (x) { return x.email === user.email && x.termKey === Core.ACADEMIC.termKey && x.status === ACTIVE; })[0];
     if (dup) throw fail_('DUPLICATE', 'You have already registered for ' + Core.ACADEMIC.semesterLabel + ' (' + dup.regId + ').');
     g = {
-      regId: nextRegId_(regs, v.value.dept, who.yearCode, !!who.isTest), createdAt: new Date().toISOString(), email: user.email,
+      regId: nextRegId_(regs, v.value.dept, who.yearCode), createdAt: new Date().toISOString(), email: user.email,
       studentId: who.id, name: v.value.name, mobile: v.value.mobile, year: who.yearCode, dept: v.value.dept,
       termKey: Core.ACADEMIC.termKey, subjects: v.value.subjects.map(function (s) { return { code: s.code, name: s.name, credits: s.credits }; }),
-      totalCredits: v.value.totalCredits, status: ACTIVE, emailStatus: 'Pending', test: !!who.isTest,
+      totalCredits: v.value.totalCredits, status: ACTIVE, emailStatus: 'Pending',
     };
     g.verifyCode = sign_(g);
     var sh = sheet_(APP.REG_SHEET);
@@ -3462,7 +3379,7 @@ function pdfOf_(g) {
 function deliver_(g, pdf) {
   if (MailApp.getRemainingDailyQuota() < 1) { g.emailStatus = 'Queued (daily mail quota)'; writeReg_(g); return; }
   try {
-    MailApp.sendEmail({ to: g.email, subject: (g.test ? '[TEST] ' : '') + 'Semester registration confirmed - ' + g.regId + ' (' + Core.ACADEMIC.semesterLabel + ', ' + Core.ACADEMIC.ayLabel + ')',
+    MailApp.sendEmail({ to: g.email, subject: 'Semester registration confirmed - ' + g.regId + ' (' + Core.ACADEMIC.semesterLabel + ', ' + Core.ACADEMIC.ayLabel + ')',
       htmlBody: mailHtml_(g), body: mailText_(g), name: 'RGUKT Ongole - Dean Office (Academics)', attachments: [pdf] });
     g.emailStatus = 'Sent ' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM yyyy, hh:mm a');
   } catch (e) { g.emailStatus = 'Queued (' + String(e.message || e).slice(0, 60) + ')'; }
@@ -3473,7 +3390,7 @@ function mailText_(g) {
   return 'Dear ' + g.name + ',\n\nYour registration for ' + Core.ACADEMIC.semesterLabel + ', ' + Core.ACADEMIC.ayLabel + ' is confirmed.\n' +
     'Registration No: ' + g.regId + '\nSubjects: ' + g.subjects.length + ' | Total credits: ' + g.totalCredits +
     '\n\nYour registration form (PDF) is attached. Print it and submit the hard copy to the Office of the Head of the Department.\n' +
-    (verifyUrl_(g) ? 'Verify: ' + verifyUrl_(g) + '\n' : 'Verification code: ' + g.verifyCode + '\n') + (g.test ? '\nTEST RECORD - not a valid student registration.\n' : '') + '\n- Dean Office (Academics), RGUKT Ongole';
+    (verifyUrl_(g) ? 'Verify: ' + verifyUrl_(g) + '\n' : 'Verification code: ' + g.verifyCode + '\n') + '\n- Dean Office (Academics), RGUKT Ongole';
 }
 function mailHtml_(g) {
   var dept = Core.deptByCode(g.dept), rows = g.subjects.map(function (s, i) {
@@ -3495,7 +3412,6 @@ function mailHtml_(g) {
     '<p style="margin:18px 0 6px"><b>Next step:</b> print the attached form, sign it and submit the hard copy to the Office of the Head of the Department.</p>' +
     '<p style="margin:0 0 18px;color:#6b6457;font-size:12px">Verification code <b>' + esc_(g.verifyCode) + '</b>' +
     (appUrl_() ? ' &middot; <a style="color:#15524b" href="' + esc_(verifyUrl_(g)) + '">Verify this registration</a> &middot; <a style="color:#15524b" href="' + esc_(appUrl_()) + '#/my">Open my registration</a>' : '') + '</p>' +
-    (g.test ? '<p style="margin:0 0 12px;color:#b4232a;font-size:12px"><b>TEST RECORD</b> - created by a test account, not a valid student registration.</p>' : '') +
     '<p style="margin:0;color:#6b6457;font-size:12px">This is an automated message from the RGUKT Ongole semester registration portal. Please do not reply.</p>' +
     '</div></div></div>';
 }
@@ -3538,7 +3454,7 @@ function adminUpdate_(role, b) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var g = findReg_(b.regId), before = JSON.stringify({ name: g.name, mobile: g.mobile, dept: g.dept, subjects: g.subjects.map(function (s) { return s.code; }), status: g.status });
-    var cur = curriculum_(), who = Core.parseStudentEmail(g.email, cur, tests_()), p = b.patch && typeof b.patch === 'object' ? b.patch : {};
+    var cur = curriculum_(), who = Core.parseStudentEmail(g.email, cur), p = b.patch && typeof b.patch === 'object' ? b.patch : {};
     var subjectIds = Array.isArray(p.subjectIds) ? p.subjectIds : null;
     if (!subjectIds) { // keep current subjects (match by code within the (possibly new) department)
       var codes = g.subjects.map(function (s) { return s.code + '|' + s.name; });
@@ -3562,7 +3478,7 @@ function adminDelete_(role, b) {
   var g;
   try { g = findReg_(b.regId); sheet_(APP.REG_SHEET).deleteRow(g._row); } finally { lock.releaseLock(); }
   if (g.pdfFileId) { try { DriveApp.getFileById(g.pdfFileId).setTrashed(true); } catch (e) { } }
-  audit_(role.email, g.test ? 'delete-test' : 'delete', g.regId, { reason: String(b.reason || '').slice(0, 300), snapshot: publicReg_(g) });
+  audit_(role.email, 'delete', g.regId, { reason: String(b.reason || '').slice(0, 300), snapshot: publicReg_(g) });
   return { deleted: g.regId };
 }
 function adminReopen_(role, b) {
@@ -3644,14 +3560,43 @@ function setup() {
   ensureSheet_(ss, APP.ROSTER_SHEET, APP.ROSTER_HEADERS);
   var s1 = ss.getSheetByName('Sheet1'); if (s1 && ss.getSheets().length > 1) ss.deleteSheet(s1);
   if (!p.getProperty('VERIFY_SECRET')) p.setProperty('VERIFY_SECRET', Utilities.getUuid() + Utilities.getUuid());
-  if (p.getProperty('TEST_ACCOUNTS') === null) p.setProperty('TEST_ACCOUNTS', JSON.stringify(APP.SEED_TEST_ACCOUNTS));
+  removeTestData();
   if (!appUrl_()) console.warn('PUBLIC_URL Script Property is not set: e-mails and QR codes will carry the verification code only (no link).');
   folderPath_(['PDFs']);
   var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'processEmailQueue'; });
   if (!has) ScriptApp.newTrigger('processEmailQueue').timeBased().everyMinutes(15).create();
   clearConfigCache_();
   console.log('Setup complete.\nSpreadsheet: ' + ss.getUrl() + '\nDrive folder: ' + root.getUrl() + '\nGOOGLE_CLIENT_ID: ' + prop_('GOOGLE_CLIENT_ID', APP.DEFAULT_GOOGLE_CLIENT_ID) +
-    '\nPUBLIC_URL: ' + (appUrl_() || '(not set)') + '\nTest accounts: ' + Object.keys(Core.parseTestAccounts(p.getProperty('TEST_ACCOUNTS') || '{}')).length);
+    '\nPUBLIC_URL: ' + (appUrl_() || '(not set)'));
+}
+
+/**
+ * One-time cleanup of the retired test-account feature (safe to run any time; setup() also calls it):
+ * deletes the TEST_ACCOUNTS Script Property, every test registration row (Test = TEST, ID TEST-..., or
+ * number ending -T001...), their PDFs, and the old "Test" column header.
+ */
+function removeTestData() {
+  var p = props_(), removed = 0;
+  if (p.getProperty('TEST_ACCOUNTS') !== null) p.deleteProperty('TEST_ACCOUNTS');
+  var id = p.getProperty('SPREADSHEET_ID');
+  if (id) {
+    var sh = SpreadsheetApp.openById(id).getSheetByName(APP.REG_SHEET);
+    if (sh && sh.getLastRow() >= 1) {
+      var lastCol = Math.max(sh.getLastColumn(), 20), vals = sh.getRange(1, 1, sh.getLastRow(), lastCol).getValues();
+      for (var i = vals.length - 1; i >= 1; i--) {
+        var r = vals[i];
+        var isTest = String(r[19] || '').toUpperCase() === 'TEST' || /^TEST-/i.test(String(r[3] || '')) || /-T\d+$/.test(String(r[0] || ''));
+        if (!isTest) continue;
+        if (r[15]) { try { DriveApp.getFileById(String(r[15])).setTrashed(true); } catch (e) { } }
+        sh.deleteRow(i + 1);
+        removed++;
+      }
+      if (String(vals[0][19] || '') === 'Test') sh.getRange(1, 20, 1, 1).setValues([['']]);
+    }
+    if (removed) audit_('system', 'remove-test-data', '', removed + ' test registration(s) deleted');
+  }
+  console.log('Test data removed: ' + removed + ' row(s); TEST_ACCOUNTS property deleted.');
+  return removed;
 }
 
 /** Optional check: builds a sample PDF into the Drive folder so you can see the letterhead. */

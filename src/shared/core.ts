@@ -64,55 +64,6 @@ export const HOD_SCOPE: Record<string, string[]> = {
   [`hodeee@${DOMAIN}`]: ['EEE'],
 };
 
-// ---------------------------------------------------------------------------------------------
-// Test accounts (non-college Google accounts allowed to sign in as a student, for testing only).
-// The list itself is NOT in the code: the server reads it from the TEST_ACCOUNTS Script Property.
-// Keys are either a lower-case e-mail or "sha256:<hex of the lower-case e-mail>".
-// ---------------------------------------------------------------------------------------------
-export interface TestAccount {
-  dept: string;
-  year: YearCode;
-  id: string; // synthetic student ID, e.g. TEST-CSE-E2
-}
-export type TestLookup = (email: string) => TestAccount | null;
-const TEST_EMAIL_RE = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,180}\.[a-z]{2,24}$/;
-/** Parse + validate the TEST_ACCOUNTS JSON. Anything malformed is dropped (fail closed). */
-export function parseTestAccounts(raw: unknown): Record<string, TestAccount> {
-  let obj: unknown = raw;
-  if (typeof raw === 'string') {
-    try {
-      obj = JSON.parse(raw || '{}');
-    } catch {
-      return {};
-    }
-  }
-  const out: Record<string, TestAccount> = {};
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
-  for (const [k0, v0] of Object.entries(obj as Record<string, any>).slice(0, 25)) {
-    const k = String(k0).trim().toLowerCase();
-    if (!(TEST_EMAIL_RE.test(k) || /^sha256:[0-9a-f]{64}$/.test(k))) continue;
-    const v = (v0 || {}) as Record<string, unknown>;
-    const dept = String(v.dept || '').toUpperCase();
-    const year = String(v.year || '').toUpperCase() as YearCode;
-    if (!deptByCode(dept) || !YEAR_LABEL[year] || year === 'E1') continue;
-    if (k.endsWith('@' + DOMAIN) && (SUPER_ADMINS.includes(k) || HOD_SCOPE[k])) continue; // never shadow an admin
-    const id = String(v.id || `TEST-${dept}-${year}`).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
-    out[k] = { dept, year, id: id.startsWith('TEST-') ? id : `TEST-${id}`.slice(0, 24) };
-  }
-  return out;
-}
-/** Build a lookup; `hash` (lower-case hex SHA-256 of the e-mail) is supplied by the caller. */
-export function testLookup(accounts: Record<string, TestAccount>, hash?: (email: string) => string): TestLookup {
-  const keys = Object.keys(accounts);
-  if (!keys.length) return () => null;
-  const hashed = keys.some((k) => k.startsWith('sha256:'));
-  return (raw: string) => {
-    const email = String(raw || '').trim().toLowerCase();
-    if (!email) return null;
-    return accounts[email] || (hashed && hash ? accounts['sha256:' + hash(email)] || null : null);
-  };
-}
-
 export type Role = 'super' | 'hod' | 'student' | 'rejected';
 export interface RoleInfo {
   role: Role;
@@ -121,12 +72,11 @@ export interface RoleInfo {
   reason?: string;
 }
 
-export function roleFor(rawEmail: string, tests?: TestLookup): RoleInfo {
+export function roleFor(rawEmail: string): RoleInfo {
   const email = String(rawEmail || '').trim().toLowerCase();
   if (email.length > 254) return { role: 'rejected', email: '', depts: [], reason: 'Invalid account.' };
   if (SUPER_ADMINS.includes(email)) return { role: 'super', email, depts: ['*'] };
   if (HOD_SCOPE[email]) return { role: 'hod', email, depts: HOD_SCOPE[email].slice() };
-  if (tests && tests(email)) return { role: 'student', email, depts: [] };
   if (!email.endsWith('@' + DOMAIN)) {
     return { role: 'rejected', email, depts: [], reason: `Please sign in with your @${DOMAIN} account.` };
   }
@@ -158,28 +108,14 @@ export interface StudentIdentity {
   yearLabel: string;
   eligible: boolean;
   reason?: string;
-  isTest?: boolean; // allow-listed test account (never a real student)
-  lockedDept?: string; // test accounts are pinned to one department
 }
 
 export function engineeringYear(batch: number, startYear: number = ACADEMIC.startYear): number {
   return (startYear % 100) - batch - 1;
 }
 
-export function parseStudentEmail(rawEmail: string, curriculum?: Curriculum, tests?: TestLookup): StudentIdentity {
+export function parseStudentEmail(rawEmail: string, curriculum?: Curriculum): StudentIdentity {
   const email = String(rawEmail || '').trim().toLowerCase();
-  const t = tests ? tests(email) : null;
-  if (t) {
-    const yearNum = Number(t.year.slice(1));
-    const batch = (ACADEMIC.startYear % 100) - yearNum - 1;
-    const published = curriculum ? Object.keys(curriculum) : ['E2', 'E3', 'E4'];
-    const ok = published.includes(t.year);
-    return {
-      ok: true, email, id: t.id, campus: 'Ongole', batch, batchLabel: `O${String(batch).padStart(2, '0')}`, yearNum,
-      yearCode: t.year, yearLabel: YEAR_LABEL[t.year], eligible: ok, isTest: true, lockedDept: t.dept,
-      ...(ok ? {} : { reason: `Subjects for ${YEAR_LABEL[t.year]} are not part of this registration.` }),
-    };
-  }
   const base: StudentIdentity = {
     ok: false,
     email,
@@ -297,8 +233,6 @@ export function validateRegistration(
   const dept = String(input.dept || '').toUpperCase().slice(0, 12);
   const all = subjectsFor(c, student.yearCode, dept);
   if (!deptByCode(dept)) errors.dept = 'Please choose your department.';
-  else if (student.lockedDept && dept !== student.lockedDept)
-    errors.dept = `This test account can only register for ${deptByCode(student.lockedDept)?.short || student.lockedDept}.`;
   else if (!all.length) errors.dept = 'Subjects for this year and department are not yet published.';
   const name = normalizeName(String(input.name || '').slice(0, 200));
   if (!name) errors.name = 'Enter your name exactly as printed on your 10th class marks memo.';
@@ -320,10 +254,9 @@ export function validateRegistration(
 // ---------------------------------------------------------------------------------------------
 // Registration ids, verification
 // ---------------------------------------------------------------------------------------------
-/** seq: a number for real students (0001...), or a string such as "T001" for test records. */
-export const formatRegId = (dept: string, year: string, seq: number | string) =>
-  `ONG-${ACADEMIC.ayShort.replace('-', '')}-S${ACADEMIC.semester}-${dept}-${year}-${typeof seq === 'number' ? String(seq).padStart(4, '0') : seq}`;
-/** Trailing sequence number of a real registration id (test ids return 0). */
+export const formatRegId = (dept: string, year: string, seq: number) =>
+  `ONG-${ACADEMIC.ayShort.replace('-', '')}-S${ACADEMIC.semester}-${dept}-${year}-${String(seq).padStart(4, '0')}`;
+/** Trailing sequence number of a registration id. */
 export const regSeq = (regId: string) => {
   const m = /-(\d{4,})$/.exec(String(regId || ''));
   return m ? parseInt(m[1], 10) : 0;

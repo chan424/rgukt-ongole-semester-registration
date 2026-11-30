@@ -36,7 +36,6 @@ export interface RegistrationRecord {
   verifyCode: string;
   emailStatus?: string;
   pdfFileId?: string;
-  test?: boolean; // record created by an allow-listed test account
 }
 
 const esc = (s: unknown) =>
@@ -98,11 +97,9 @@ export function registrationHtml(
   .sig { font-size: 9.5pt; color: #333; padding-top: 26px; }
   .tiny { font-size: 8pt; color: #555; }
   @media screen { body { padding: 18px 22px; max-width: 820px; margin: 0 auto; } }
-  .testrec { color: #fff; background: #b4232a; font-size: 10.5pt; font-weight: bold; text-align: center; padding: 5px; margin-bottom: 6px; letter-spacing: .5px; }
   .preview { color: #b4532a; font-size: 9pt; text-align: center; border: 1px dashed #b4532a; padding: 3px; margin-bottom: 6px; }
 </style></head><body>
 ${opts.preview ? '<div class="preview">PREVIEW / DEMO COPY - generated from sample data, not an official registration.</div>' : ''}
-${r.test ? '<div class="testrec">TEST RECORD &middot; created by a test account &middot; NOT A VALID STUDENT REGISTRATION</div>' : ''}
 <table class="head" width="100%"><tr>
   <td width="96" style="text-align:left"><img src="${esc(opts.logoDataUri)}" width="90" alt="RGUKT"></td>
   <td style="text-align:center">
