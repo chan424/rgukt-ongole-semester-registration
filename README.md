@@ -1,7 +1,7 @@
 # RGUKT Ongole · Semester Registration
 
 Course registration for **SEM-2, AY 2026-27** (E2-E4) at RGUKT Ongole.
-Live: **<https://chan424.github.io/rgukt-ongole-semester-registration/>**
+The site address is set by the deployment (GitHub Pages or a custom domain) - see [SETUP.md](SETUP.md).
 
 Students sign in with their `@rguktong.ac.in` Google account, the app reads their year from the ID
 (`o21` → E4, `o22` → E3, `o23` → E2), they pick their department, tick their subjects, accept the
