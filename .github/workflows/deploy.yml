@@ -41,7 +41,8 @@ jobs:
       # Public identifiers (not secrets): Settings > Secrets and variables > Actions > Variables (see SETUP.md)
       # Public OAuth client ID (not a secret). A repository variable with the same name overrides it.
       VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || '406293612411-v4o1qi0gtgitjubq2hc9vtai9suhd96a.apps.googleusercontent.com' }}
-      VITE_APPS_SCRIPT_URL: ${{ vars.VITE_APPS_SCRIPT_URL }}
+      # Apps Script web-app URL (public endpoint, not a secret). A repository variable with the same name overrides it.
+      VITE_APPS_SCRIPT_URL: ${{ vars.VITE_APPS_SCRIPT_URL || 'https://script.google.com/macros/s/AKfycbzIh_JdULG56eqNoF_Ab9NHrkqTHK46J0LCCsc8nhTwJDvo3fWEs_ury4pMBmNazg0z/exec' }}
       VITE_PUBLIC_URL: ${{ vars.VITE_PUBLIC_URL }}
     steps:
       - uses: actions/checkout@v4
