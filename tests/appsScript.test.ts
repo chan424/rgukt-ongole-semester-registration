@@ -1,0 +1,191 @@
+/**
+ * Runs the generated apps-script/Code.gs inside a sandbox with in-memory fakes of the Apps Script
+ * services, so server-side auth, roles, duplicate prevention, scoping and validation are tested
+ * end-to-end without Google.
+ */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
+import vm from 'node:vm';
+
+const CLIENT = 'test-client.apps.googleusercontent.com';
+const code = readFileSync(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
+
+function makeEnv() {
+  const props: Record<string, string> = { GOOGLE_CLIENT_ID: CLIENT };
+  const cache = new Map<string, string>();
+  const sent: any[] = [];
+  const sheets = new Map<string, any[][]>();
+  const files = new Map<string, any>();
+  let id = 0;
+  const sheetObj = (name: string) => {
+    const data = () => sheets.get(name)!;
+    const s: any = {
+      getName: () => name,
+      getLastRow: () => data().length,
+      getLastColumn: () => Math.max(1, ...data().map((r) => r.length)),
+      appendRow: (r: any[]) => data().push([...r]),
+      deleteRow: (n: number) => data().splice(n - 1, 1),
+      setFrozenRows: () => s,
+      getRange: (a: any, c = 1, nr = 1, nc = 1) => {
+        const rg: any = {
+          getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => (data()[a - 1 + i] || [])[c - 1 + j] ?? '')),
+          setValues: (v: any[][]) => { v.forEach((row, i) => { const r = (data()[a - 1 + i] ||= []); row.forEach((x, j) => (r[c - 1 + j] = x)); }); return rg; },
+          clearContent: () => { for (let i = 0; i < nr; i++) if (data()[a - 1 + i]) data()[a - 1 + i] = []; return rg; },
+          setFontWeight: () => rg, setBackground: () => rg, setFontColor: () => rg, setNumberFormat: () => rg,
+        };
+        return rg;
+      },
+    };
+    return s;
+  };
+  const ss: any = {
+    getId: () => 'SS1', getUrl: () => 'https://sheet', setSpreadsheetTimeZone: () => {},
+    getSheetByName: (n: string) => (sheets.has(n) ? sheetObj(n) : null),
+    insertSheet: (n: string) => { sheets.set(n, []); return sheetObj(n); },
+    getSheets: () => [...sheets.keys()].map(sheetObj), deleteSheet: () => {},
+  };
+  const folder = (name: string): any => {
+    const kids = new Map<string, any>();
+    const f: any = {
+      getId: () => 'F-' + name, getUrl: () => 'https://drive/' + name,
+      getFoldersByName: (n: string) => { const k = kids.get(n); return { hasNext: () => !!k, next: () => k }; },
+      createFolder: (n: string) => { const k = folder(n); kids.set(n, k); return k; },
+      createFile: (blob: any) => { const fid = 'file' + ++id; files.set(fid, { blob, trashed: false }); return { getId: () => fid, getUrl: () => 'https://drive/' + fid }; },
+    };
+    return f;
+  };
+  const root = folder('root');
+  const blob = (bytes: number[], nm = 'x') => { const b: any = { name: nm, getBytes: () => bytes, setName: (n: string) => { b.name = n; return b; }, getName: () => b.name }; return b; };
+  const tokens: Record<string, any> = {};
+  const ctx: any = {
+    console: { log: () => {}, error: () => {} },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => (k in props ? props[k] : null), setProperty: (k: string, v: string) => (props[k] = v) }) },
+    CacheService: { getScriptCache: () => ({ get: (k: string) => cache.get(k) ?? null, put: (k: string, v: string) => cache.set(k, v), remove: (k: string) => cache.delete(k) }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
+    UrlFetchApp: {
+      fetch: (url: string) => {
+        const t = decodeURIComponent(url.split('id_token=')[1]);
+        const p = tokens[t];
+        return { getResponseCode: () => (p ? 200 : 400), getContentText: () => JSON.stringify(p || {}) };
+      },
+    },
+    Utilities: {
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      computeDigest: (_: string, s: string) => [...createHash('sha256').update(s).digest()].map((b) => (b > 127 ? b - 256 : b)),
+      computeHmacSha256Signature: (v: string, k: string) => [...createHmac('sha256', k).update(v).digest()].map((b) => (b > 127 ? b - 256 : b)),
+      base64Encode: (b: number[]) => Buffer.from(b.map((x) => (x + 256) % 256)).toString('base64'),
+      getUuid: () => randomUUID(),
+      formatDate: () => '01 Dec 2026, 10:00 AM',
+      zip: (bs: any[]) => blob([bs.length]),
+    },
+    HtmlService: { createHtmlOutput: (html: string) => ({ getAs: () => blob([...Buffer.from(html.slice(0, 64))]) }) },
+    MimeType: { PDF: 'application/pdf' },
+    DriveApp: {
+      getFolderById: () => root, getFoldersByName: () => ({ hasNext: () => true, next: () => root }), createFolder: () => root,
+      getFileById: (fid: string) => { const f = files.get(fid); if (!f) throw new Error('no file'); return { getBlob: () => f.blob, setTrashed: (t: boolean) => (f.trashed = t), moveTo: () => {} }; },
+    },
+    SpreadsheetApp: { openById: () => ss, create: () => ss, flush: () => {} },
+    MailApp: { getRemainingDailyQuota: () => 100, sendEmail: (o: any) => sent.push(o) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s: string) => ({ setMimeType: () => JSON.parse(s) }) },
+    ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => {} }) }) }) },
+  };
+  // setup() moves the spreadsheet file into the root folder
+  ctx.DriveApp.getFileById = ((orig) => (fid: string) => (fid === 'SS1' ? { moveTo: () => {} } : orig(fid)))(ctx.DriveApp.getFileById);
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx);
+  ctx.setup();
+  const login = (email: string, extra: Record<string, unknown> = {}) => {
+    const t = 'tok-' + email + JSON.stringify(extra);
+    tokens[t] = { aud: CLIENT, iss: 'https://accounts.google.com', email, email_verified: 'true', hd: 'rguktong.ac.in', exp: String(Math.floor(Date.now() / 1000) + 3000), ...extra };
+    return t;
+  };
+  const post = (body: any) => ctx.doPost({ postData: { contents: JSON.stringify(body) } });
+  return { ctx, props, sheets, sent, files, login, post };
+}
+
+const cur = JSON.parse(readFileSync(new URL('../src/data/curriculum.json', import.meta.url), 'utf8'));
+const e3cse = cur.E3.CSE.map((s: any) => s.id);
+const form = { dept: 'CSE', name: 'sample student', mobile: '9876543210', subjectIds: e3cse, declaration: true };
+
+describe('Apps Script backend (Code.gs)', () => {
+  let env: ReturnType<typeof makeEnv>;
+  beforeEach(() => (env = makeEnv()));
+
+  it('setup() creates the tabs, seeds the curriculum and a verify secret', () => {
+    for (const t of ['Registrations', 'Curriculum', 'Settings', 'Audit', 'Roster']) expect(env.sheets.has(t)).toBe(true);
+    expect(env.sheets.get('Curriculum')!.length).toBeGreaterThan(100);
+    expect(env.props.VERIFY_SECRET.length).toBeGreaterThan(30);
+    expect(env.sheets.get('Registrations')![0].slice(0, 12)).toEqual(['Registration ID', 'Timestamp', 'Email', 'Student ID', 'Name', 'Mobile', 'Year', 'Department', 'Semester', 'Subject Codes', 'Total Credits', 'Status']);
+  });
+
+  it('public config works without a token; private actions need a valid Google token', () => {
+    expect(env.post({ action: 'config' }).data.curriculum.E2.CSE.length).toBe(8);
+    expect(env.post({ action: 'me' })).toMatchObject({ ok: false, code: 'AUTH' });
+    expect(env.post({ action: 'me', idToken: 'forged' })).toMatchObject({ ok: false, code: 'AUTH' });
+    expect(env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in', { aud: 'other-app' }) })).toMatchObject({ ok: false, code: 'AUTH' });
+    expect(env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in', { hd: undefined }) })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in', { email_verified: 'false' }) })).toMatchObject({ ok: false, code: 'AUTH' });
+  });
+
+  it('registers a student once, writes the sheet row, stores the PDF and e-mails it', () => {
+    const tok = env.login('o224417@rguktong.ac.in');
+    const me = env.post({ action: 'me', idToken: tok });
+    expect(me.data).toMatchObject({ role: 'student', identity: { yearCode: 'E3', id: 'O224417' }, registration: null });
+    const r = env.post({ action: 'register', idToken: tok, registration: form });
+    expect(r.ok).toBe(true);
+    expect(r.data.registration).toMatchObject({ regId: 'ONG-202627-S2-CSE-E3-0001', name: 'SAMPLE STUDENT', totalCredits: 20.5, status: 'Registered' });
+    expect(r.data.pdfBase64).toBeTruthy();
+    const row = env.sheets.get('Registrations')![1];
+    expect(row[2]).toBe('o224417@rguktong.ac.in');
+    expect(row[8]).toBe('2026-27-S2');
+    expect(env.sent).toHaveLength(1);
+    expect(env.sent[0].to).toBe('o224417@rguktong.ac.in');
+    expect(env.sent[0].attachments).toHaveLength(1);
+    expect(env.post({ action: 'register', idToken: tok, registration: form })).toMatchObject({ ok: false, code: 'DUPLICATE' });
+    expect(env.post({ action: 'myPdf', idToken: tok }).data.pdfBase64).toBeTruthy();
+  });
+
+  it('validates on the server and rejects tampered subjects', () => {
+    const tok = env.login('o224417@rguktong.ac.in');
+    const bad = env.post({ action: 'register', idToken: tok, registration: { ...form, mobile: '123', subjectIds: [...e3cse, cur.E4.CSE[0].id] } });
+    expect(bad).toMatchObject({ ok: false, code: 'INVALID' });
+    expect(Object.keys(bad.fields)).toEqual(expect.arrayContaining(['mobile', 'subjects']));
+  });
+
+  it('enforces roles: faculty rejected, students cannot use admin actions, o24 not eligible', () => {
+    expect(env.post({ action: 'me', idToken: env.login('ravi.k@rguktong.ac.in') })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    const st = env.login('o231042@rguktong.ac.in');
+    expect(env.post({ action: 'adminData', idToken: st })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(env.post({ action: 'adminSettings', idToken: env.login('hodcse@rguktong.ac.in'), settings: { open: false } })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    const e1 = env.post({ action: 'register', idToken: env.login('o241205@rguktong.ac.in'), registration: form });
+    expect(e1).toMatchObject({ ok: false, code: 'INVALID' });
+  });
+
+  it('scopes HoD dashboards to their department; super admin sees all and can edit/re-open', () => {
+    env.post({ action: 'register', idToken: env.login('o224417@rguktong.ac.in'), registration: form });
+    env.post({ action: 'register', idToken: env.login('o221111@rguktong.ac.in'), registration: { ...form, dept: 'ECE', subjectIds: cur.E3.ECE.map((s: any) => s.id) } });
+    const hod = env.login('hodcse@rguktong.ac.in');
+    expect(env.post({ action: 'adminData', idToken: hod }).data.regs.map((r: any) => r.dept)).toEqual(['CSE']);
+    const ece = env.post({ action: 'adminData', idToken: env.login('ao@rguktong.ac.in') }).data.regs.find((r: any) => r.dept === 'ECE');
+    expect(env.post({ action: 'adminPdf', idToken: hod, regId: ece.regId })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    const sup = env.login('director@rguktong.ac.in');
+    const all = env.post({ action: 'adminData', idToken: sup }).data.regs;
+    expect(all).toHaveLength(2);
+    const upd = env.post({ action: 'adminUpdate', idToken: sup, regId: ece.regId, patch: { name: 'corrected name', subjectIds: cur.E3.ECE.slice(0, 3).map((s: any) => s.id) }, resend: false });
+    expect(upd.data.registration).toMatchObject({ name: 'CORRECTED NAME', totalCredits: 9 });
+    expect(env.sheets.get('Audit')!.length).toBe(2);
+    env.post({ action: 'adminReopen', idToken: sup, regId: ece.regId, reason: 'branch change' });
+    const again = env.post({ action: 'register', idToken: env.login('o221111@rguktong.ac.in'), registration: { ...form, dept: 'ECE', subjectIds: cur.E3.ECE.map((s: any) => s.id) } });
+    expect(again.ok).toBe(true);
+  });
+
+  it('verify endpoint needs the matching code and the window can be closed', () => {
+    const r = env.post({ action: 'register', idToken: env.login('o224417@rguktong.ac.in'), registration: form }).data.registration;
+    expect(env.post({ action: 'verify', regId: r.regId, code: r.verifyCode }).data).toMatchObject({ valid: true, studentId: 'O224417' });
+    expect(env.post({ action: 'verify', regId: r.regId, code: 'WRONG-CODE0' }).data).toEqual({ valid: false });
+    env.post({ action: 'adminSettings', idToken: env.login('ncs@rguktong.ac.in'), settings: { open: false, announcement: 'Closed for maintenance' } });
+    expect(env.post({ action: 'config' }).data.settings).toMatchObject({ isOpenNow: false, announcement: 'Closed for maintenance' });
+    expect(env.post({ action: 'register', idToken: env.login('o231042@rguktong.ac.in'), registration: { ...form, dept: 'CSE', subjectIds: cur.E2.CSE.map((s: any) => s.id) } })).toMatchObject({ ok: false, code: 'CLOSED' });
+  });
+});
