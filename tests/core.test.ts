@@ -69,12 +69,17 @@ describe('curriculum', () => {
     expect(sumCredits(subjectsFor(cur, 'E3', 'CIVIL'))).toBe(20);
     expect(sumCredits(subjectsFor(cur, 'E4', 'CIVIL'))).toBe(16);
   });
-  it('EEE E3: Measurement and Instrumentation replaces NCES, and Smart Grid is the only Open Elective-2', () => {
+  it('EEE E3 (Dec 2026): Measurement and Instrumentation replaces NCES, Smart Grid is the only open elective', () => {
     const eee = subjectsFor(cur, 'E3', 'EEE');
-    expect(eee.find((s) => s.id === 'E3-EEE-02')).toMatchObject({ code: '123EEXX46', name: 'Elective-2: Measurement and Instrumentation', credits: 3, type: 'theory', elective: true });
-    expect(eee.find((s) => s.id === 'E3-EEE-04')).toMatchObject({ name: 'Open Elective-2: Smart Grid', credits: 3, nptel: true });
-    expect(eee.map((s) => s.name).join('|')).not.toMatch(/non conventional|industry 4\.0|industrial internet/i);
-    expect(sumCredits(eee)).toBe(14.5);
+    expect(eee.find((s) => s.id === 'E3-EEE-01')).toMatchObject({ code: '23EE3204', name: 'Elective-1: Power System Operation & Control' });
+    expect(eee.find((s) => s.id === 'E3-EEE-02')).toMatchObject({ code: '23EEXX46', name: 'Elective-2: Measurement and Instrumentation', credits: 3, type: 'theory', elective: true });
+    expect(eee.find((s) => s.id === 'E3-EEE-04')).toMatchObject({ name: 'Open Elective: Smart Grid', credits: 3, nptel: true });
+    expect(eee.find((s) => s.id === 'E3-EEE-03')).toBeUndefined();
+    expect(eee.filter((s) => /open elective/i.test(s.name)).length).toBe(1);
+    expect(eee.map((s) => s.name).join('|')).not.toMatch(/non conventional|industry 4\.0|industrial internet|joy of computing/i);
+    for (const s of eee) expect(s.code === 'NPTEL' || s.code.startsWith('23')).toBe(true);
+    expect(eee.length).toBe(7);
+    expect(sumCredits(eee)).toBe(11.5);
   });
   it('has unique ids, known departments and sane credits', () => {
     const ids = new Set<string>();

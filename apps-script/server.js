@@ -555,19 +555,27 @@ function removeTestData() {
   return removed;
 }
 
+/** Subject IDs taken out of the curriculum: syncCurriculum() sets their Active cell to FALSE (the row is kept). */
+var RETIRED_SUBJECT_IDS = ['E3-EEE-03']; // EEE E3 Open Elective-1: The Joy of Computing using Python (Dec 2026)
+
 /**
  * Copies subject changes from the bundled curriculum (this Code.gs) into the Curriculum sheet, which is
  * what the live app reads. Rows are matched by Year + Department + Subject ID: code, name, credits, type,
  * offered-by, NPTEL and elective are updated when they differ; subjects missing from the sheet are added.
- * The Active column and any extra rows you added by hand are left alone. Safe to run any time.
+ * Rows listed in RETIRED_SUBJECT_IDS are switched off (Active = FALSE). Otherwise the Active column and any
+ * extra rows you added by hand are left alone. Safe to run any time.
  */
 function syncCurriculum() {
   var sh = sheet_(APP.CUR_SHEET), n = APP.CUR_HEADERS.length, last = sh.getLastRow();
   var vals = last >= 2 ? sh.getRange(2, 1, last - 1, n).getValues() : [];
-  var seen = {}, changed = [], added = [];
+  var seen = {}, changed = [], added = [], retired = [];
   vals.forEach(function (r, i) {
     var y = String(r[0]).trim(), d = String(r[1]).trim().toUpperCase(), sid = String(r[2]).trim();
     seen[y + '|' + d + '|' + sid] = true;
+    if (RETIRED_SUBJECT_IDS.indexOf(sid) >= 0) {
+      if (String(r[10]).toUpperCase() !== 'FALSE') { sh.getRange(i + 2, 11, 1, 1).setValues([[false]]); retired.push(sid + ': ' + r[4] + ' (now inactive)'); }
+      return;
+    }
     var list = (Core.CURRICULUM[y] || {})[d] || [], s = null;
     for (var k = 0; k < list.length; k++) if (list[k].id === sid) s = list[k];
     if (!s) return;
@@ -587,9 +595,10 @@ function syncCurriculum() {
     });
   });
   clearConfigCache_();
-  if (changed.length || added.length) audit_('system', 'sync-curriculum', '', (changed.concat(added)).join('; ').slice(0, 2000));
-  console.log('Curriculum synced. Updated ' + changed.length + ', added ' + added.length + '.\n' + changed.concat(added).join('\n'));
-  return { updated: changed, added: added };
+  var all = changed.concat(added, retired);
+  if (all.length) audit_('system', 'sync-curriculum', '', all.join('; ').slice(0, 2000));
+  console.log('Curriculum synced. Updated ' + changed.length + ', added ' + added.length + ', deactivated ' + retired.length + '.\n' + all.join('\n'));
+  return { updated: changed, added: added, deactivated: retired };
 }
 
 /** Optional check: builds a sample PDF into the Drive folder so you can see the letterhead. */
