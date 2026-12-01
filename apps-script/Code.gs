@@ -2636,8 +2636,8 @@ ${ins}
           id: "E3-EEE-01"
         },
         {
-          code: "23EE3205",
-          name: "Elective-2: Non Conventional energy Sources",
+          code: "123EEXX46",
+          name: "Elective-2: Measurement and Instrumentation",
           credits: 3,
           type: "theory",
           elective: true,
@@ -2656,7 +2656,7 @@ ${ins}
         },
         {
           code: "NPTEL",
-          name: "Open Elective-2: Smart Grid/ Introduction to Industry 4.0 and Industrial Internet of Things",
+          name: "Open Elective-2: Smart Grid",
           credits: 3,
           type: "theory",
           elective: true,
@@ -3597,6 +3597,43 @@ function removeTestData() {
   }
   console.log('Test data removed: ' + removed + ' row(s); TEST_ACCOUNTS property deleted.');
   return removed;
+}
+
+/**
+ * Copies subject changes from the bundled curriculum (this Code.gs) into the Curriculum sheet, which is
+ * what the live app reads. Rows are matched by Year + Department + Subject ID: code, name, credits, type,
+ * offered-by, NPTEL and elective are updated when they differ; subjects missing from the sheet are added.
+ * The Active column and any extra rows you added by hand are left alone. Safe to run any time.
+ */
+function syncCurriculum() {
+  var sh = sheet_(APP.CUR_SHEET), n = APP.CUR_HEADERS.length, last = sh.getLastRow();
+  var vals = last >= 2 ? sh.getRange(2, 1, last - 1, n).getValues() : [];
+  var seen = {}, changed = [], added = [];
+  vals.forEach(function (r, i) {
+    var y = String(r[0]).trim(), d = String(r[1]).trim().toUpperCase(), sid = String(r[2]).trim();
+    seen[y + '|' + d + '|' + sid] = true;
+    var list = (Core.CURRICULUM[y] || {})[d] || [], s = null;
+    for (var k = 0; k < list.length; k++) if (list[k].id === sid) s = list[k];
+    if (!s) return;
+    var want = [s.code, s.name, s.credits, s.type, s.offeredBy || '', !!s.nptel, !!s.elective];
+    var have = [String(r[3]).trim(), String(r[4]).trim(), Number(r[5]) || 0, String(r[6]).trim(), String(r[7] || ''), String(r[8]).toUpperCase() === 'TRUE', String(r[9]).toUpperCase() === 'TRUE'];
+    if (JSON.stringify(want) === JSON.stringify(have)) return;
+    sh.getRange(i + 2, 4, 1, 7).setValues([want]);
+    changed.push(sid + ': ' + have[1] + ' -> ' + s.name + ' (' + s.code + ')');
+  });
+  Object.keys(Core.CURRICULUM).forEach(function (y) {
+    Object.keys(Core.CURRICULUM[y]).forEach(function (d) {
+      Core.CURRICULUM[y][d].forEach(function (s) {
+        if (seen[y + '|' + d + '|' + s.id]) return;
+        sh.appendRow([y, d, s.id, s.code, s.name, s.credits, s.type, s.offeredBy || '', !!s.nptel, !!s.elective, true]);
+        added.push(s.id + ': ' + s.name);
+      });
+    });
+  });
+  clearConfigCache_();
+  if (changed.length || added.length) audit_('system', 'sync-curriculum', '', (changed.concat(added)).join('; ').slice(0, 2000));
+  console.log('Curriculum synced. Updated ' + changed.length + ', added ' + added.length + '.\n' + changed.concat(added).join('\n'));
+  return { updated: changed, added: added };
 }
 
 /** Optional check: builds a sample PDF into the Drive folder so you can see the letterhead. */

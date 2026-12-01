@@ -573,8 +573,8 @@
         "id": "E3-EEE-01"
       },
       {
-        "code": "23EE3205",
-        "name": "Elective-2: Non Conventional energy Sources",
+        "code": "123EEXX46",
+        "name": "Elective-2: Measurement and Instrumentation",
         "credits": 3,
         "type": "theory",
         "elective": true,
@@ -593,7 +593,7 @@
       },
       {
         "code": "NPTEL",
-        "name": "Open Elective-2: Smart Grid/ Introduction to Industry 4.0 and Industrial Internet of Things",
+        "name": "Open Elective-2: Smart Grid",
         "credits": 3,
         "type": "theory",
         "elective": true,
