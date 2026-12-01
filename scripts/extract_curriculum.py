@@ -127,13 +127,15 @@ for y, depts in cur.items():
 
 # Department-requested changes (Dec 2026) that are not in the source workbooks yet.
 OVERRIDES = {
-    'E3-EEE-02': {'code': '123EEXX46', 'name': 'Elective-2: Measurement and Instrumentation'},  # was Non Conventional Energy Sources (23EE3205)
-    'E3-EEE-04': {'name': 'Open Elective-2: Smart Grid'},  # Industry 4.0 / IIoT option dropped
+    'E3-EEE-02': {'code': '23EEXX46', 'name': 'Elective-2: Measurement and Instrumentation'},  # was Non Conventional Energy Sources (23EE3205)
+    'E3-EEE-04': {'name': 'Open Elective: Smart Grid'},  # Industry 4.0 / IIoT option dropped
 }
+REMOVED = {'E3-EEE-03'}  # Open Elective-1: The Joy of Computing using Python (keep in sync with RETIRED_SUBJECT_IDS in server.js)
 for y, depts in cur.items():
     for d, items in depts.items():
         for it in items:
             it.update(OVERRIDES.get(it['id'], {}))
+        depts[d] = [it for it in items if it['id'] not in REMOVED]
 
 ordered = {y: {d: cur[y][d] for d in ['CSE', 'AIML', 'ECE', 'EEE', 'CIVIL', 'MECH'] if d in cur[y]} for y in ['E2', 'E3', 'E4']}
 OUT.write_text(json.dumps(ordered, indent=2, ensure_ascii=False) + '\n')

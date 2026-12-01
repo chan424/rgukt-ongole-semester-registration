@@ -252,19 +252,31 @@ describe('Apps Script backend (Code.gs)', () => {
     expect(env.sent[1].body).toMatch(/https:\/\/reg\.example\.edu\/#\/verify\/ONG-202627-S2-CSE-E3-0001\?c=/);
   });
 
-  it('syncCurriculum() copies subject changes into an already-seeded Curriculum sheet', () => {
+  it('syncCurriculum() copies subject changes into an already-seeded sheet and deactivates retired rows', () => {
     const rows = env.sheets.get('Curriculum')!;
-    const r = rows.find((x) => x[2] === 'E3-EEE-02')!;
-    r[3] = '23EE3205'; r[4] = 'Elective-2: Non Conventional energy Sources';
+    // the sheet as it was seeded before the Dec 2026 EEE E3 change
+    const r2 = rows.find((x) => x[2] === 'E3-EEE-02')!;
+    r2[3] = '23EE3205'; r2[4] = 'Elective-2: Non Conventional energy Sources';
     rows.find((x) => x[2] === 'E3-EEE-04')![4] = 'Open Elective-2: Smart Grid/ Introduction to Industry 4.0 and Industrial Internet of Things';
+    rows.splice(rows.indexOf(r2) + 1, 0, ['E3', 'EEE', 'E3-EEE-03', 'NPTEL', 'Open Elective-1:The Joy of Computing using Python', 3, 'theory', 'EEE', true, true, true]);
     rows.find((x) => x[2] === 'E3-CSE-01')![10] = false; // a hand-deactivated row stays deactivated
+    rows.push(['E3', 'EEE', 'MY-EXTRA-1', '23EE9999', 'Hand-added row', 0, 'theory', 'EEE', false, false, true]);
+    env.ctx.clearConfigCache_();
+    expect(env.post({ action: 'config' }).data.curriculum.E3.EEE.length).toBe(9);
     const out = env.ctx.syncCurriculum();
     expect(out.updated.length).toBe(2);
     expect(out.added).toEqual([]);
+    expect(out.deactivated.length).toBe(1);
     const eee = env.post({ action: 'config' }).data.curriculum.E3.EEE;
-    expect(eee.find((s: any) => s.id === 'E3-EEE-02')).toMatchObject({ code: '123EEXX46', name: 'Elective-2: Measurement and Instrumentation', credits: 3 });
-    expect(eee.find((s: any) => s.id === 'E3-EEE-04').name).toBe('Open Elective-2: Smart Grid');
+    expect(eee.find((s: any) => s.id === 'E3-EEE-02')).toMatchObject({ code: '23EEXX46', name: 'Elective-2: Measurement and Instrumentation', credits: 3 });
+    expect(eee.find((s: any) => s.id === 'E3-EEE-04').name).toBe('Open Elective: Smart Grid');
+    expect(eee.find((s: any) => s.id === 'E3-EEE-03')).toBeUndefined();
+    expect(eee.find((s: any) => s.id === 'MY-EXTRA-1')).toBeTruthy();
     expect(rows.find((x) => x[2] === 'E3-CSE-01')![10]).toBe(false);
-    expect(env.ctx.syncCurriculum().updated).toEqual([]);
+    const again = env.ctx.syncCurriculum();
+    expect([again.updated, again.added, again.deactivated]).toEqual([[], [], []]);
+    // a student can't submit the retired subject
+    const bad = env.post({ action: 'register', idToken: env.login('o224499@rguktong.ac.in'), registration: { ...form, dept: 'EEE', subjectIds: ['E3-EEE-03'] } });
+    expect(bad.ok).toBe(false);
   });
 });
