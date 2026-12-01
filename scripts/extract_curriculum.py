@@ -125,6 +125,16 @@ for y, depts in cur.items():
             if not it['code']:
                 it['code'] = 'NPTEL' if it.get('nptel') else 'TBA'
 
+# Department-requested changes (Dec 2026) that are not in the source workbooks yet.
+OVERRIDES = {
+    'E3-EEE-02': {'code': '123EEXX46', 'name': 'Elective-2: Measurement and Instrumentation'},  # was Non Conventional Energy Sources (23EE3205)
+    'E3-EEE-04': {'name': 'Open Elective-2: Smart Grid'},  # Industry 4.0 / IIoT option dropped
+}
+for y, depts in cur.items():
+    for d, items in depts.items():
+        for it in items:
+            it.update(OVERRIDES.get(it['id'], {}))
+
 ordered = {y: {d: cur[y][d] for d in ['CSE', 'AIML', 'ECE', 'EEE', 'CIVIL', 'MECH'] if d in cur[y]} for y in ['E2', 'E3', 'E4']}
 OUT.write_text(json.dumps(ordered, indent=2, ensure_ascii=False) + '\n')
 for y, ds in ordered.items():

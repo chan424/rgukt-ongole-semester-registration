@@ -251,4 +251,20 @@ describe('Apps Script backend (Code.gs)', () => {
     env.post({ action: 'resendMine', idToken: tok });
     expect(env.sent[1].body).toMatch(/https:\/\/reg\.example\.edu\/#\/verify\/ONG-202627-S2-CSE-E3-0001\?c=/);
   });
+
+  it('syncCurriculum() copies subject changes into an already-seeded Curriculum sheet', () => {
+    const rows = env.sheets.get('Curriculum')!;
+    const r = rows.find((x) => x[2] === 'E3-EEE-02')!;
+    r[3] = '23EE3205'; r[4] = 'Elective-2: Non Conventional energy Sources';
+    rows.find((x) => x[2] === 'E3-EEE-04')![4] = 'Open Elective-2: Smart Grid/ Introduction to Industry 4.0 and Industrial Internet of Things';
+    rows.find((x) => x[2] === 'E3-CSE-01')![10] = false; // a hand-deactivated row stays deactivated
+    const out = env.ctx.syncCurriculum();
+    expect(out.updated.length).toBe(2);
+    expect(out.added).toEqual([]);
+    const eee = env.post({ action: 'config' }).data.curriculum.E3.EEE;
+    expect(eee.find((s: any) => s.id === 'E3-EEE-02')).toMatchObject({ code: '123EEXX46', name: 'Elective-2: Measurement and Instrumentation', credits: 3 });
+    expect(eee.find((s: any) => s.id === 'E3-EEE-04').name).toBe('Open Elective-2: Smart Grid');
+    expect(rows.find((x) => x[2] === 'E3-CSE-01')![10]).toBe(false);
+    expect(env.ctx.syncCurriculum().updated).toEqual([]);
+  });
 });
