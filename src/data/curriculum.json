@@ -573,13 +573,23 @@
         "id": "E3-EEE-01"
       },
       {
-        "code": "23EEXX46",
-        "name": "Elective-2: Measurement and Instrumentation",
+        "code": "23EE3205",
+        "name": "Elective-2: Non Conventional Energy Sources",
         "credits": 3,
         "type": "theory",
         "elective": true,
         "offeredBy": "EEE",
         "id": "E3-EEE-02"
+      },
+      {
+        "code": "NPTEL",
+        "name": "Open Elective-1:The Joy of Computing using Python",
+        "credits": 3,
+        "type": "theory",
+        "elective": true,
+        "offeredBy": "EEE",
+        "nptel": true,
+        "id": "E3-EEE-03"
       },
       {
         "code": "NPTEL",

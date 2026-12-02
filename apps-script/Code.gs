@@ -1762,6 +1762,7 @@ var Core = (() => {
     fmtDateTime: () => fmtDateTime,
     formatRegId: () => formatRegId,
     groupSubjectsByYear: () => groupSubjectsByYear,
+    isYearScopedAutoTick: () => isYearScopedAutoTick,
     normalizeMobile: () => normalizeMobile,
     normalizeName: () => normalizeName,
     parseStudentEmail: () => parseStudentEmail,
@@ -1947,6 +1948,11 @@ var Core = (() => {
   }
   function allSubjectsForDept(c, dept) {
     return subjectsByYearForDept(c, dept).flatMap((g) => g.subjects.map((s) => ({ ...s, year: g.year })));
+  }
+  function isYearScopedAutoTick(picked, ownYearIds) {
+    if (!ownYearIds.length || picked.length !== ownYearIds.length) return false;
+    const set = new Set(picked);
+    return ownYearIds.every((id) => set.has(id));
   }
   function subjectYearOf(s, fallbackYear, c, dept) {
     const y = String(s.year || "").toUpperCase();
@@ -2735,13 +2741,23 @@ ${ins}
           id: "E3-EEE-01"
         },
         {
-          code: "23EEXX46",
-          name: "Elective-2: Measurement and Instrumentation",
+          code: "23EE3205",
+          name: "Elective-2: Non Conventional Energy Sources",
           credits: 3,
           type: "theory",
           elective: true,
           offeredBy: "EEE",
           id: "E3-EEE-02"
+        },
+        {
+          code: "NPTEL",
+          name: "Open Elective-1:The Joy of Computing using Python",
+          credits: 3,
+          type: "theory",
+          elective: true,
+          offeredBy: "EEE",
+          nptel: true,
+          id: "E3-EEE-03"
         },
         {
           code: "NPTEL",
@@ -3714,7 +3730,7 @@ function removeTestData() {
 }
 
 /** Subject IDs taken out of the curriculum: syncCurriculum() sets their Active cell to FALSE (the row is kept). */
-var RETIRED_SUBJECT_IDS = ['E3-EEE-03']; // EEE E3 Open Elective-1: The Joy of Computing using Python (Dec 2026)
+var RETIRED_SUBJECT_IDS = []; // E3-EEE-03 Joy of Computing was reactivated; do not retire it again
 
 /**
  * Copies subject changes from the bundled curriculum (this Code.gs) into the Curriculum sheet, which is

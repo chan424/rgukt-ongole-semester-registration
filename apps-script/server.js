@@ -581,7 +581,7 @@ function removeTestData() {
 }
 
 /** Subject IDs taken out of the curriculum: syncCurriculum() sets their Active cell to FALSE (the row is kept). */
-var RETIRED_SUBJECT_IDS = ['E3-EEE-03']; // EEE E3 Open Elective-1: The Joy of Computing using Python (Dec 2026)
+var RETIRED_SUBJECT_IDS = []; // E3-EEE-03 Joy of Computing was reactivated; do not retire it again
 
 /**
  * Copies subject changes from the bundled curriculum (this Code.gs) into the Curriculum sheet, which is
