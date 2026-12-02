@@ -6,11 +6,15 @@ import {
   HARD_COPY_NOTE,
   INSTRUCTIONS,
   MOBILE_RE,
+  YEAR_LABEL,
   YEAR_ORDINAL,
   deptByCode,
   departmentsFor,
+  departmentsOffering,
+  groupSubjectsByYear,
   normalizeMobile,
   normalizeName,
+  subjectsByYearForDept,
   subjectsFor,
   sumCredits,
   validateRegistration,
@@ -101,7 +105,8 @@ function RegistrationFlow() {
   const toast = useToast();
   const id = me!.identity!;
   const cur = config.curriculum;
-  const depts = departmentsFor(cur, id.yearCode);
+  const crossYear = !!config.features?.crossYearSubjects;
+  const depts = crossYear ? departmentsOffering(cur) : departmentsFor(cur, id.yearCode);
   const draftKey = `semreg-draft-${id.id}`;
   const draft = useMemo(() => {
     try { return JSON.parse(sessionStorage.getItem(draftKey) || '{}'); } catch { return {}; }
@@ -117,7 +122,8 @@ function RegistrationFlow() {
   const [serverErr, setServerErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState(0);
-  const subjects = subjectsFor(cur, id.yearCode, dept);
+  const yearGroups = dept ? subjectsByYearForDept(cur, dept) : [];
+  const subjects = crossYear ? yearGroups.flatMap((g) => g.subjects) : subjectsFor(cur, id.yearCode, dept);
 
   useEffect(() => {
     try { sessionStorage.setItem(draftKey, JSON.stringify({ dept, name, mobile, picked })); } catch { /* ignore */ }
@@ -125,11 +131,12 @@ function RegistrationFlow() {
 
   const chooseDept = (d: string) => {
     setDept(d);
-    setPicked(subjectsFor(cur, id.yearCode, d).map((s) => s.id)); // all ticked by default; students untick if needed
+    // Old backend: tick the student's year list. New backend: start with nothing ticked.
+    setPicked(crossYear ? [] : subjectsFor(cur, id.yearCode, d).map((s) => s.id));
   };
-  const v = validateRegistration({ dept, name, mobile, subjectIds: picked, declaration: declared }, id, cur);
+  const v = validateRegistration({ dept, name, mobile, subjectIds: picked, declaration: declared }, id, cur, { anyYearOfDept: crossYear });
   const err = { ...v.errors, ...serverErr };
-  const chosen = subjects.filter((s) => picked.includes(s.id));
+  const chosen = (v.value?.subjects) || subjects.filter((s) => picked.includes(s.id));
   const total = sumCredits(chosen);
   const all = sumCredits(subjects);
   const stepValid = [!err.dept && !err.name && !err.mobile, !err.subjects, !err.declaration, v.ok];
@@ -213,7 +220,7 @@ function RegistrationFlow() {
         {step === 0 && (
           <>
             <h2>Branch &amp; your details</h2>
-            <p className="sub">Your year was detected from your ID. Choose your department and fill in two details.</p>
+            <p className="sub">{crossYear ? 'Choose your department and fill in two details. On the next step you will see every subject of that department, year by year, and tick only those you are registering for.' : 'Your year was detected from your ID. Choose your department and fill in two details.'}</p>
             <div className="field">
               <label htmlFor="dept">Department</label>
               <select id="dept" className="input" value={dept} onChange={(e) => chooseDept(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, dept: true }))} aria-invalid={!!(touched.dept && err.dept)}>
@@ -223,7 +230,7 @@ function RegistrationFlow() {
                 ))}
               </select>
               {touched.dept && err.dept && <span className="err">{err.dept}</span>}
-              {dept && <span className="hint">{subjects.length} subjects · {all} credits published for {id.yearCode} {deptByCode(dept)!.short}</span>}
+              {dept && <span className="hint">{crossYear ? `${subjects.length} subjects · ${all} credits published for ${deptByCode(dept)!.short} (E2–E4)` : `${subjects.length} subjects · ${all} credits published for ${id.yearCode} ${deptByCode(dept)!.short}`}</span>}
             </div>
             <div className="field">
               <label htmlFor="name">Full name as per 10th class marks memo</label>
@@ -251,13 +258,15 @@ function RegistrationFlow() {
             <div className="subj-head">
               <div>
                 <h2>Your subjects</h2>
-                <p className="sub" style={{ margin: 0 }}>{deptByCode(dept)?.short} · {id.yearLabel} · {ACADEMIC.semesterLabel}. Tick every subject you are registering for.</p>
+                <p className="sub" style={{ margin: 0 }}>{crossYear
+                  ? `${deptByCode(dept)?.short} · ${ACADEMIC.semesterLabel}. Tick every subject you are registering for, from any year. Nothing is pre-selected.`
+                  : `${deptByCode(dept)?.short} · ${id.yearLabel} · ${ACADEMIC.semesterLabel}. Tick every subject you are registering for.`}</p>
               </div>
               <div className="credit-meter" aria-live="polite">
-                <div className="ring" style={{ ['--p' as string]: all ? (total / all) * 100 : 0 }}><b>{total}</b></div>
+                <div className="ring" style={{ ['--p' as string]: crossYear ? (chosen.length ? 100 : 0) : (all ? (total / all) * 100 : 0) }}><b>{total}</b></div>
                 <div style={{ lineHeight: 1.25 }}>
                   <b>{total} credits</b>
-                  <div className="faint" style={{ fontSize: '.86rem' }}>{chosen.length} of {subjects.length} subjects</div>
+                  <div className="faint" style={{ fontSize: '.86rem' }}>{crossYear ? `${chosen.length} subject${chosen.length === 1 ? '' : 's'} selected` : `${chosen.length} of ${subjects.length} subjects`}</div>
                 </div>
               </div>
             </div>
@@ -265,12 +274,24 @@ function RegistrationFlow() {
               <div className="empty"><div className="art">📜</div><h3>Subjects not yet published</h3><p className="muted">The subject list for this year and department has not been published yet. Please check back soon.</p></div>
             ) : (
               <>
-                <button className="toggle-all" onClick={() => setPicked(chosen.length === subjects.length ? [] : subjects.map((s) => s.id))}>
-                  <Icon name="check" size={15} /> {chosen.length === subjects.length ? 'Clear all' : 'Select all subjects'}
-                </button>
-                <SubjectGroups subjects={subjects} picked={picked} onToggle={(sid) => setPicked((p) => (p.includes(sid) ? p.filter((x) => x !== sid) : [...p, sid]))} />
+                {!crossYear && (
+                  <button className="toggle-all" onClick={() => setPicked(chosen.length === subjects.length ? [] : subjects.map((s) => s.id))}>
+                    <Icon name="check" size={15} /> {chosen.length === subjects.length ? 'Clear all' : 'Select all subjects'}
+                  </button>
+                )}
+                {crossYear ? (
+                  <YearSubjectPicker
+                    groups={yearGroups}
+                    studentYear={id.yearCode}
+                    picked={picked}
+                    onToggle={(sid) => setPicked((p) => (p.includes(sid) ? p.filter((x) => x !== sid) : [...p, sid]))}
+                    onToggleYear={(ids, on) => setPicked((p) => on ? Array.from(new Set([...p, ...ids])) : p.filter((x) => !ids.includes(x)))}
+                  />
+                ) : (
+                  <SubjectGroups subjects={subjects} picked={picked} onToggle={(sid) => setPicked((p) => (p.includes(sid) ? p.filter((x) => x !== sid) : [...p, sid]))} />
+                )}
                 {touched.subjects && err.subjects && <span className="err" style={{ color: 'var(--danger)', fontWeight: 600 }}>{err.subjects}</span>}
-                {chosen.length > 0 && chosen.length < subjects.length && (
+                {!crossYear && chosen.length > 0 && chosen.length < subjects.length && (
                   <Banner tone="warn" className="">You have left out {subjects.length - chosen.length} subject{subjects.length - chosen.length > 1 ? 's' : ''}. You are permitted to attend and write exams only for the subjects you register.</Banner>
                 )}
               </>
@@ -306,17 +327,7 @@ function RegistrationFlow() {
               <div><dt>Branch · Year</dt><dd>{deptByCode(dept)?.short} · {id.yearLabel}</dd></div>
               <div><dt>Mobile</dt><dd>+91 {normalizeMobile(mobile)}</dd></div>
             </dl>
-            <div className="scroll-x">
-              <table className="tbl">
-                <thead><tr><th>#</th><th>Code</th><th>Subject</th><th className="num">Credits</th></tr></thead>
-                <tbody>
-                  {chosen.map((s, i) => (
-                    <tr key={s.id}><td>{i + 1}</td><td className="mono">{s.code}</td><td>{s.name}</td><td className="num">{s.credits}</td></tr>
-                  ))}
-                </tbody>
-                <tfoot><tr><td colSpan={3}>Total credits</td><td className="num">{total}</td></tr></tfoot>
-              </table>
-            </div>
+            <SubjectsTable subjects={chosen} fallbackYear={id.yearCode || ''} total={total} />
             <Banner tone="success" className=""><b>Declaration accepted.</b> Your form will be generated with the Dean office verification block and e-mailed to <b>{session?.email}</b>.</Banner>
           </>
         )}
@@ -370,6 +381,80 @@ function SubjectGroups({ subjects, picked, onToggle }: { subjects: Subject[]; pi
         </div>
       ))}
     </>
+  );
+}
+
+
+function YearSubjectPicker({
+  groups, studentYear, picked, onToggle, onToggleYear,
+}: {
+  groups: { year: YearCode; subjects: Subject[] }[];
+  studentYear: string | null;
+  picked: string[];
+  onToggle: (id: string) => void;
+  onToggleYear: (ids: string[], on: boolean) => void;
+}) {
+  const prefer = groups.some((g) => g.year === studentYear) ? studentYear : groups[0]?.year;
+  const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(groups.map((g) => [g.year, g.year === prefer])));
+  return (
+    <div className="year-blocks">
+      {groups.map((g) => {
+        const ids = g.subjects.map((s) => s.id);
+        const n = ids.filter((id) => picked.includes(id)).length;
+        const credits = sumCredits(g.subjects.filter((s) => picked.includes(s.id)));
+        const isOpen = !!open[g.year];
+        const allOn = n === ids.length && ids.length > 0;
+        return (
+          <section key={g.year} className={`year-block ${isOpen ? 'open' : ''} ${n ? 'has-picked' : ''}`}>
+            <div className="year-block-head">
+              <button type="button" className="year-toggle" aria-expanded={isOpen} onClick={() => setOpen((o) => ({ ...o, [g.year]: !o[g.year] }))}>
+                <Icon name="chevron" size={16} className="year-chevron" />
+                <span className="year-title">{g.year} · {YEAR_LABEL[g.year]}</span>
+                {g.year === studentYear && <span className="tag year-yours">Your year</span>}
+                <span className="year-meta faint">{g.subjects.length} subjects{n ? ` · ${n} ticked · ${credits} cr` : ''}</span>
+              </button>
+              <button type="button" className="toggle-all year-select" onClick={() => onToggleYear(ids, !allOn)}>
+                {allOn ? 'Clear' : 'Tick all'} {g.year}
+              </button>
+            </div>
+            {isOpen && <SubjectGroups subjects={g.subjects} picked={picked} onToggle={onToggle} />}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function SubjectsTable({
+  subjects, fallbackYear, total,
+}: {
+  subjects: Array<{ id?: string; code: string; name: string; credits: number; year?: string }>;
+  fallbackYear: string;
+  total: number;
+}) {
+  const groups = groupSubjectsByYear(subjects, fallbackYear);
+  let n = 0;
+  return (
+    <div className="scroll-x">
+      <table className="tbl">
+        <thead><tr><th>#</th><th>Year</th><th>Code</th><th>Subject</th><th className="num">Credits</th></tr></thead>
+        <tbody>
+          {groups.map((g) => g.subjects.map((s) => {
+            n += 1;
+            return (
+              <tr key={s.id || `${g.year}-${s.code}-${n}`}>
+                <td>{n}</td>
+                <td>{g.year}</td>
+                <td className="mono">{s.code}</td>
+                <td>{s.name}</td>
+                <td className="num">{s.credits}</td>
+              </tr>
+            );
+          }))}
+        </tbody>
+        <tfoot><tr><td colSpan={4}>Total credits</td><td className="num">{total}</td></tr></tfoot>
+      </table>
+    </div>
   );
 }
 
@@ -427,13 +512,7 @@ function MyRegistration({ reg, fresh }: { reg: RegistrationRecord; fresh: boolea
       </div>
       <div className="card pad" style={{ marginTop: 14 }}>
         <h3 style={{ marginBottom: 10 }}>Registered subjects</h3>
-        <div className="scroll-x">
-          <table className="tbl">
-            <thead><tr><th>#</th><th>Code</th><th>Subject</th><th className="num">Credits</th></tr></thead>
-            <tbody>{reg.subjects.map((s, i) => <tr key={i}><td>{i + 1}</td><td className="mono">{s.code}</td><td>{s.name}</td><td className="num">{s.credits}</td></tr>)}</tbody>
-            <tfoot><tr><td colSpan={3}>Total credits</td><td className="num">{reg.totalCredits}</td></tr></tfoot>
-          </table>
-        </div>
+        <SubjectsTable subjects={reg.subjects} fallbackYear={reg.year} total={reg.totalCredits} />
         <p className="faint" style={{ marginTop: 12, fontSize: '.88rem' }}>Need a change? Registrations are locked after submission - please contact the Dean office (Academics), who can correct or re-open it.</p>
       </div>
       {preview && <FormPreview reg={reg} onClose={() => setPreview(false)} onDownload={PREVIEW ? undefined : download} />}

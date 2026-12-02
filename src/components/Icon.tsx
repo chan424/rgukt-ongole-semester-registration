@@ -22,6 +22,7 @@ const P: Record<string, string> = {
   file: 'M14 3H6v18h12V7l-4-4zM14 3v4h4M9 13h6M9 17h6',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   zip: 'M14 3H6v18h12V7l-4-4zM10 7h2M10 10h2M10 13h2v3h-2z',
+  chevron: 'M6 9l6 6 6-6',
 };
 export function Icon({ name, size = 18, stroke = 2, className }: { name: keyof typeof P | string; size?: number; stroke?: number; className?: string }) {
   return (

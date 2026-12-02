@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../App';
-import { ACADEMIC, DEPARTMENTS, deptByCode, subjectsFor, sumCredits, type YearCode } from '../shared/core';
+import { ACADEMIC, DEPARTMENTS, allSubjectsForDept, departmentsOffering, deptByCode, subjectYearOf, subjectsByYearForDept, subjectsFor, sumCredits, type YearCode } from '../shared/core';
 import { api } from '../lib/api';
 import { downloadBase64, downloadBlob, downloadXlsx, readSheet, toCsv } from '../lib/files';
 import { PREVIEW } from '../lib/env';
@@ -100,7 +100,7 @@ function ExportMenu({ data }: { data: AdminData }) {
     try {
       const sheets: Record<string, Record<string, unknown>[]> = {
         Registrations: exportRows(data.regs),
-        'Subject-wise': active.flatMap((r) => r.subjects.map((s) => ({ 'Registration ID': r.regId, 'Student ID': r.studentId, Name: r.name, Year: r.year, Department: short(r.dept), Code: s.code, Subject: s.name, Credits: s.credits }))),
+        'Subject-wise': active.flatMap((r) => r.subjects.map((s) => ({ 'Registration ID': r.regId, 'Student ID': r.studentId, Name: r.name, Year: r.year, Department: short(r.dept), 'Subject year': subjectYearOf(s, r.year, data.curriculum, r.dept), Code: s.code, Subject: s.name, Credits: s.credits }))),
         Summary: summaryRows(data),
       };
       const p = pendingRows(data);
@@ -331,14 +331,21 @@ function RegsTab({ data, reload }: { data: AdminData; reload: () => void }) {
 }
 
 function RecordDrawer({ reg, data, onClose, onChanged }: { reg: RegistrationRecord; data: AdminData; onClose: () => void; onChanged: () => void }) {
-  const { session, handleError } = useApp();
+  const { session, handleError, config } = useApp();
   const toast = useToast();
   const isSuper = data.role === 'super';
+  const crossYear = !!config.features?.crossYearSubjects;
   const [name, setName] = useState(reg.name);
   const [mobile, setMobile] = useState(reg.mobile);
   const [dept, setDept] = useState(reg.dept);
-  const subs = subjectsFor(data.curriculum, reg.year, dept);
-  const [picked, setPicked] = useState<string[]>(() => subjectsFor(data.curriculum, reg.year, reg.dept).filter((s) => reg.subjects.some((x) => x.code === s.code && x.name === s.name)).map((s) => s.id));
+  const yearGroups = crossYear
+    ? subjectsByYearForDept(data.curriculum, dept)
+    : [{ year: (reg.year as YearCode), subjects: subjectsFor(data.curriculum, reg.year, dept) }];
+  const subs = yearGroups.flatMap((g) => g.subjects);
+  const [picked, setPicked] = useState<string[]>(() => {
+    const pool = crossYear ? allSubjectsForDept(data.curriculum, reg.dept) : subjectsFor(data.curriculum, reg.year, reg.dept);
+    return pool.filter((s) => reg.subjects.some((x) => x.code === s.code && x.name === s.name)).map((s) => s.id);
+  });
   const [resend, setResend] = useState(false);
   const [busy, setBusy] = useState('');
   const [confirm, setConfirm] = useState<'' | 'delete' | 'reopen'>('');
@@ -381,7 +388,7 @@ function RecordDrawer({ reg, data, onClose, onChanged }: { reg: RegistrationReco
             <div><dt>Branch · Year</dt><dd>{short(reg.dept)} · {reg.year}</dd></div>
             <div><dt>Registered</dt><dd>{fmtIst(reg.createdAt)}</dd></div>
           </dl>
-          <table className="tbl"><tbody>{reg.subjects.map((s, i) => <tr key={i}><td className="mono">{s.code}</td><td>{s.name}</td><td className="num">{s.credits}</td></tr>)}</tbody><tfoot><tr><td colSpan={2}>Total</td><td className="num">{reg.totalCredits}</td></tr></tfoot></table>
+          <table className="tbl"><thead><tr><th>Year</th><th>Code</th><th>Subject</th><th className="num">Credits</th></tr></thead><tbody>{reg.subjects.map((s, i) => <tr key={i}><td>{subjectYearOf(s, reg.year, data.curriculum, reg.dept)}</td><td className="mono">{s.code}</td><td>{s.name}</td><td className="num">{s.credits}</td></tr>)}</tbody><tfoot><tr><td colSpan={3}>Total</td><td className="num">{reg.totalCredits}</td></tr></tfoot></table>
           <p className="faint" style={{ marginTop: 14, fontSize: '.88rem' }}>Corrections are made by the Dean office.</p>
         </>
       ) : (
@@ -390,18 +397,23 @@ function RecordDrawer({ reg, data, onClose, onChanged }: { reg: RegistrationReco
           <div className="grid-2">
             <div className="field"><label htmlFor="emob">Mobile</label><input id="emob" className="input" value={mobile} inputMode="numeric" onChange={(e) => setMobile(e.target.value)} /></div>
             <div className="field"><label htmlFor="edept">Department</label>
-              <select id="edept" className="input" value={dept} onChange={(e) => { setDept(e.target.value); setPicked(subjectsFor(data.curriculum, reg.year, e.target.value).map((s) => s.id)); }}>
-                {DEPARTMENTS.filter((d) => subjectsFor(data.curriculum, reg.year, d.code).length).map((d) => <option key={d.code} value={d.code}>{d.short}</option>)}
+              <select id="edept" className="input" value={dept} onChange={(e) => { setDept(e.target.value); setPicked(crossYear ? [] : subjectsFor(data.curriculum, reg.year, e.target.value).map((s) => s.id)); }}>
+                {(crossYear ? DEPARTMENTS.filter((d) => departmentsOffering(data.curriculum).includes(d.code)) : DEPARTMENTS.filter((d) => subjectsFor(data.curriculum, reg.year, d.code).length)).map((d) => <option key={d.code} value={d.code}>{d.short}</option>)}
               </select>
             </div>
           </div>
           <div className="field">
             <label>Subjects · <span className="faint">{total} credits</span></label>
-            {subs.map((s) => (
-              <label key={s.id} className="chkrow">
-                <input type="checkbox" className="cb" checked={picked.includes(s.id)} onChange={() => setPicked((p) => (p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id]))} />
-                <span><span className="mono faint" style={{ fontSize: '.8rem' }}>{s.code}</span> {s.name} <span className="faint">· {s.credits}</span></span>
-              </label>
+            {yearGroups.map((g) => (
+              <div key={g.year} style={{ marginBottom: 10 }}>
+                {crossYear && <div className="faint" style={{ fontSize: '.78rem', letterSpacing: '.08em', textTransform: 'uppercase', fontWeight: 700, margin: '8px 0 4px' }}>{g.year}</div>}
+                {g.subjects.map((s) => (
+                  <label key={s.id} className="chkrow">
+                    <input type="checkbox" className="cb" checked={picked.includes(s.id)} onChange={() => setPicked((p) => (p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id]))} />
+                    <span><span className="mono faint" style={{ fontSize: '.8rem' }}>{s.code}</span> {s.name} <span className="faint">· {s.credits}</span></span>
+                  </label>
+                ))}
+              </div>
             ))}
           </div>
           <label className="switch" style={{ marginBottom: 16 }}><input type="checkbox" checked={resend} onChange={(e) => setResend(e.target.checked)} /> E-mail the corrected PDF to the student</label>
