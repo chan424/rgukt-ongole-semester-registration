@@ -285,4 +285,19 @@ describe('Apps Script backend (Code.gs)', () => {
     const bad = env.post({ action: 'register', idToken: env.login('o224499@rguktong.ac.in'), registration: { ...form, dept: 'EEE', subjectIds: ['E3-EEE-03'] } });
     expect(bad.ok).toBe(false);
   });
+
+  it('a Roster Year override lets a detained o21 student register for E3 subjects', () => {
+    const email = 'o211104@rguktong.ac.in';
+    env.sheets.get('Roster')!.push(['O211104', '', 'E3', '']);
+    const me = env.post({ action: 'me', idToken: env.login(email) }).data;
+    expect(me.identity).toMatchObject({ id: 'O211104', yearCode: 'E3', yearOverridden: true, eligible: true });
+    const r = env.post({ action: 'register', idToken: env.login(email), registration: form });
+    expect(r.ok).toBe(true);
+    expect(r.data.registration).toMatchObject({ studentId: 'O211104', year: 'E3', dept: 'CSE' });
+    expect(r.data.registration.regId).toMatch(/-CSE-E3-/);
+    // without a roster row, an o21 student is still E4 and cannot submit E3 subjects
+    const other = env.post({ action: 'register', idToken: env.login('o219998@rguktong.ac.in'), registration: form });
+    expect(other.ok).toBe(false);
+    expect(env.post({ action: 'me', idToken: env.login('o219998@rguktong.ac.in') }).data.identity.yearCode).toBe('E4');
+  });
 });

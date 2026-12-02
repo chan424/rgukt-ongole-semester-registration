@@ -88,6 +88,7 @@ function IdentityCard() {
       <div className="yearbadge" aria-label={`Detected year: ${id.yearLabel}`}>
         <div className="big">{id.yearCode || '—'}</div>
         <small>{id.yearCode ? `${YEAR_ORDINAL[id.yearCode as YearCode]} year · ${id.batchLabel}` : id.yearLabel}</small>
+        {id.yearOverridden && <small>Set by the Dean office</small>}
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import {
   canSeeDept,
   codeFromBytes,
   formatRegId,
+  applyRosterOverride,
   parseStudentEmail,
   regSeq,
   roleFor,
@@ -138,13 +139,13 @@ export const demoApi: Api = {
     if (role.role !== 'student') return base;
     const g = active(email);
     if (g) await ensureCodes([g]);
-    return { ...base, identity: parseStudentEmail(email, curriculum), registration: g };
+    return { ...base, identity: applyRosterOverride(parseStudentEmail(email, curriculum), load().roster, curriculum), registration: g };
   },
   async register(s, input) {
     await wait(1600);
     const email = emailOf(s);
     if (!withOpen(load().settings).isOpenNow) throw new ApiError('CLOSED', 'Registration is closed right now. Please contact the Dean office.');
-    const who = parseStudentEmail(email, curriculum);
+    const who = applyRosterOverride(parseStudentEmail(email, curriculum), load().roster, curriculum);
     const v = validateRegistration(input, who, curriculum);
     if (!v.ok || !v.value) throw new ApiError('INVALID', 'Please correct the highlighted fields.', v.errors);
     const dup = active(email);
@@ -213,7 +214,7 @@ export const demoApi: Api = {
     await wait(700);
     const role = sup(s);
     const g = find(regId);
-    const who = parseStudentEmail(g.email, curriculum);
+    const who = applyRosterOverride(parseStudentEmail(g.email, curriculum), load().roster, curriculum);
     const dept = patch.dept || g.dept;
     const ids = patch.subjectIds || subjectsFor(curriculum, g.year, dept).filter((x) => g.subjects.some((y) => y.code === x.code && y.name === x.name)).map((x) => x.id);
     const v = validateRegistration({ dept, name: patch.name ?? g.name, mobile: patch.mobile ?? g.mobile, subjectIds: ids, declaration: true }, who, curriculum);

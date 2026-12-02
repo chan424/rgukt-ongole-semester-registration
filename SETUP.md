@@ -91,6 +91,7 @@ Neither is a secret, and nothing secret is ever stored in this repository.
   Sign in as `hodcse@rguktong.ac.in` → CSE (+ AIML) only.
 - In the dashboard → **Window & notice**: set the closing date/time and an announcement.
 - Optional: **Roster & pending** → upload an Excel with *Student ID, Name, Year, Department* to see who has not registered.
+- **Detained student (different year from the ID):** add a row to the *Roster* tab with their *Student ID* and the *Year* they should register for (E2, E3 or E4). Department may be left blank. The site then shows that year's subjects, and the registration and PDF use that year. A later roster upload replaces the whole tab, so include these rows in the file you upload.
 
 ## Custom domain: dataong.in
 
