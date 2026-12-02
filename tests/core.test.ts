@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import curriculumJson from '../src/data/curriculum.json';
 import {
-  ACADEMIC, DEPARTMENTS, codeFromBytes, departmentsFor, engineeringYear, normalizeMobile, normalizeName, parseStudentEmail,
+  ACADEMIC, DEPARTMENTS, applyRosterOverride, codeFromBytes, departmentsFor, engineeringYear, normalizeMobile, normalizeName, parseStudentEmail,
   roleFor, subjectsFor, sumCredits, validateRegistration, type Curriculum,
 } from '../src/shared/core';
 import { registrationHtml } from '../src/shared/pdf';
@@ -31,6 +31,21 @@ describe('year detection', () => {
     expect(parseStudentEmail('ncs@rguktong.ac.in').ok).toBe(false);
     expect(parseStudentEmail('o221234@gmail.com').ok).toBe(false);
     expect(parseStudentEmail('x221234@rguktong.ac.in').ok).toBe(false);
+  });
+  it('Roster Year overrides the year implied by the ID (detained students)', () => {
+    const raw = parseStudentEmail('o211104@rguktong.ac.in', cur);
+    expect(raw).toMatchObject({ id: 'O211104', yearCode: 'E4', eligible: true });
+    expect(raw.yearOverridden).toBeUndefined();
+    const who = applyRosterOverride(raw, [{ studentId: 'O211104', year: 'E3' }], cur);
+    expect(who).toMatchObject({ id: 'O211104', yearCode: 'E3', yearNum: 3, yearLabel: '3rd Year (E3)', eligible: true, yearOverridden: true, batchLabel: 'O21' });
+    expect(subjectsFor(cur, who.yearCode, 'CSE').length).toBeGreaterThan(0);
+    expect(subjectsFor(cur, who.yearCode, 'CSE')[0].id.startsWith('E3-CSE-')).toBe(true);
+    // no row, or a year that is not E2-E4, leaves the ID year alone
+    expect(applyRosterOverride(raw, [], cur).yearCode).toBe('E4');
+    expect(applyRosterOverride(raw, [{ studentId: 'O211104', year: 'E4' }], cur).yearCode).toBe('E4');
+    expect(applyRosterOverride(raw, [{ studentId: 'O219999', year: 'E3' }], cur).yearCode).toBe('E4');
+    expect(applyRosterOverride(raw, [{ studentId: 'O211104', year: 'E1' }], cur).yearCode).toBe('E4');
+    expect(applyRosterOverride(raw, [{ studentId: 'o211104', year: 'e3' }], cur).yearCode).toBe('E3');
   });
 });
 

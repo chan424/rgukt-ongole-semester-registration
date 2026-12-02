@@ -1748,6 +1748,7 @@ var Core = (() => {
     SUPER_ADMINS: () => SUPER_ADMINS,
     YEAR_LABEL: () => YEAR_LABEL,
     YEAR_ORDINAL: () => YEAR_ORDINAL,
+    applyRosterOverride: () => applyRosterOverride,
     canSeeDept: () => canSeeDept,
     cellSafe: () => cellSafe,
     codeFromBytes: () => codeFromBytes,
@@ -1872,6 +1873,30 @@ var Core = (() => {
       out.reason = `Subjects for ${YEAR_LABEL[yearCode]} are not part of this registration (${ACADEMIC.semesterLabel}, ${ACADEMIC.ayLabel}).`;
     } else {
       out.eligible = true;
+    }
+    return out;
+  }
+  function applyRosterOverride(who, roster, curriculum) {
+    if (!who.ok || !who.id) return who;
+    const row = (roster || []).find((r) => String(r.studentId || "").trim().toUpperCase() === who.id);
+    if (!row) return who;
+    const year = String(row.year || "").trim().toUpperCase();
+    if (!/^E[2-4]$/.test(year)) return who;
+    const yearCode = year;
+    const out = {
+      ...who,
+      yearNum: Number(yearCode[1]),
+      yearCode,
+      yearLabel: YEAR_LABEL[yearCode],
+      yearOverridden: true
+    };
+    const published = curriculum ? Object.keys(curriculum) : ["E2", "E3", "E4"];
+    if (!published.includes(yearCode)) {
+      out.eligible = false;
+      out.reason = `Subjects for ${YEAR_LABEL[yearCode]} are not part of this registration (${ACADEMIC.semesterLabel}, ${ACADEMIC.ayLabel}).`;
+    } else {
+      out.eligible = true;
+      delete out.reason;
     }
     return out;
   }
@@ -3216,6 +3241,17 @@ function audit_(actor, action, regId, details) {
   sheet_(APP.AUDIT_SHEET).appendRow([new Date(), actor, action, regId || '', String(d || '').slice(0, 45000)].map(cell_));
 }
 
+function roster_() {
+  return rowsOf_(APP.ROSTER_SHEET).map(function (r) {
+    return { studentId: String(r[0]).trim().toUpperCase(), name: String(r[1] || ''), year: String(r[2] || '').toUpperCase(), dept: String(r[3] || '').toUpperCase() };
+  }).filter(function (r) { return r.studentId; });
+}
+/** Student identity, with a Roster Year override when one is set (detained students). */
+function identity_(email) {
+  var cur = curriculum_();
+  return Core.applyRosterOverride(Core.parseStudentEmail(email, cur), roster_(), cur);
+}
+
 function curriculum_() {
   var c = CacheService.getScriptCache(), hit = c.get('curriculum');
   if (hit) return JSON.parse(hit);
@@ -3286,7 +3322,7 @@ function nextRegId_(regs, dept, year) {
 function me_(user, role) {
   var out = { email: user.email, name: user.name, picture: user.picture, role: role.role, depts: role.depts, settings: settings_() };
   if (role.role === 'student') {
-    out.identity = Core.parseStudentEmail(user.email, curriculum_());
+    out.identity = identity_(user.email);
     out.registration = publicReg_(activeRegFor_(user.email));
   }
   return out;
@@ -3298,7 +3334,7 @@ function register_(user, body) {
   var st = settings_();
   if (!st.isOpenNow) throw fail_('CLOSED', 'Registration is closed right now. Please contact the Dean office.');
   var cur = curriculum_();
-  var who = Core.parseStudentEmail(user.email, cur);
+  var who = identity_(user.email);
   var input = body.registration && typeof body.registration === 'object' ? body.registration : {};
   var v = Core.validateRegistration({ dept: input.dept, name: input.name, mobile: input.mobile, subjectIds: input.subjectIds, declaration: input.declaration === true }, who, cur);
   if (!v.ok) { var e = fail_('INVALID', 'Please correct the highlighted fields.'); e.fields = v.errors; throw e; }
@@ -3449,7 +3485,7 @@ function adminUpdate_(role, b) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var g = findReg_(b.regId), before = JSON.stringify({ name: g.name, mobile: g.mobile, dept: g.dept, subjects: g.subjects.map(function (s) { return s.code; }), status: g.status });
-    var cur = curriculum_(), who = Core.parseStudentEmail(g.email, cur), p = b.patch && typeof b.patch === 'object' ? b.patch : {};
+    var cur = curriculum_(), who = identity_(g.email), p = b.patch && typeof b.patch === 'object' ? b.patch : {};
     var subjectIds = Array.isArray(p.subjectIds) ? p.subjectIds : null;
     if (!subjectIds) { // keep current subjects (match by code within the (possibly new) department)
       var codes = g.subjects.map(function (s) { return s.code + '|' + s.name; });

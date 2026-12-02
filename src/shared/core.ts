@@ -110,6 +110,8 @@ export interface StudentIdentity {
   yearLabel: string;
   eligible: boolean;
   reason?: string;
+  /** True when the year comes from the Roster tab (e.g. a detained student registering with a previous year's subjects). */
+  yearOverridden?: boolean;
 }
 
 export function engineeringYear(batch: number, startYear: number = ACADEMIC.startYear): number {
@@ -158,6 +160,35 @@ export function parseStudentEmail(rawEmail: string, curriculum?: Curriculum): St
     out.reason = `Subjects for ${YEAR_LABEL[yearCode]} are not part of this registration (${ACADEMIC.semesterLabel}, ${ACADEMIC.ayLabel}).`;
   } else {
     out.eligible = true;
+  }
+  return out;
+}
+
+/** Optional per-student year from the Roster tab (Student ID, Name, Year, Department).
+ *  If Year is E2, E3 or E4, it replaces the year implied by the ID (used for detained students).
+ *  Department on the roster is not applied here; the student still chooses their branch on the form. */
+export type RosterEntry = { studentId: string; name?: string; year?: string; dept?: string };
+export function applyRosterOverride(who: StudentIdentity, roster: RosterEntry[] | undefined, curriculum?: Curriculum): StudentIdentity {
+  if (!who.ok || !who.id) return who;
+  const row = (roster || []).find((r) => String(r.studentId || '').trim().toUpperCase() === who.id);
+  if (!row) return who;
+  const year = String(row.year || '').trim().toUpperCase();
+  if (!/^E[2-4]$/.test(year)) return who;
+  const yearCode = year as YearCode;
+  const out: StudentIdentity = {
+    ...who,
+    yearNum: Number(yearCode[1]),
+    yearCode,
+    yearLabel: YEAR_LABEL[yearCode],
+    yearOverridden: true,
+  };
+  const published = curriculum ? Object.keys(curriculum) : ['E2', 'E3', 'E4'];
+  if (!published.includes(yearCode)) {
+    out.eligible = false;
+    out.reason = `Subjects for ${YEAR_LABEL[yearCode]} are not part of this registration (${ACADEMIC.semesterLabel}, ${ACADEMIC.ayLabel}).`;
+  } else {
+    out.eligible = true;
+    delete out.reason;
   }
   return out;
 }
