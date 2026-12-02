@@ -226,7 +226,7 @@ function settings_() {
 function config_() {
   var c = CacheService.getScriptCache(), hit = c.get('config');
   if (hit) return JSON.parse(hit);
-  var out = { term: Core.ACADEMIC, settings: settings_(), curriculum: curriculum_() };
+  var out = { term: Core.ACADEMIC, settings: settings_(), curriculum: curriculum_(), features: { crossYearSubjects: true } };
   try { c.put('config', JSON.stringify(out), 60); } catch (e) { }
   return out;
 }
@@ -273,7 +273,7 @@ function register_(user, body) {
   var cur = curriculum_();
   var who = identity_(user.email);
   var input = body.registration && typeof body.registration === 'object' ? body.registration : {};
-  var v = Core.validateRegistration({ dept: input.dept, name: input.name, mobile: input.mobile, subjectIds: input.subjectIds, declaration: input.declaration === true }, who, cur);
+  var v = Core.validateRegistration({ dept: input.dept, name: input.name, mobile: input.mobile, subjectIds: input.subjectIds, declaration: input.declaration === true }, who, cur, { anyYearOfDept: true });
   if (!v.ok) { var e = fail_('INVALID', 'Please correct the highlighted fields.'); e.fields = v.errors; throw e; }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) throw fail_('BUSY', 'Many students are registering right now. Please press Submit again.');
@@ -285,7 +285,7 @@ function register_(user, body) {
     g = {
       regId: nextRegId_(regs, v.value.dept, who.yearCode), createdAt: new Date().toISOString(), email: user.email,
       studentId: who.id, name: v.value.name, mobile: v.value.mobile, year: who.yearCode, dept: v.value.dept,
-      termKey: Core.ACADEMIC.termKey, subjects: v.value.subjects.map(function (s) { return { code: s.code, name: s.name, credits: s.credits }; }),
+      termKey: Core.ACADEMIC.termKey, subjects: v.value.subjects.map(function (s) { return { code: s.code, name: s.name, credits: s.credits, year: s.year }; }),
       totalCredits: v.value.totalCredits, status: ACTIVE, emailStatus: 'Pending',
     };
     g.verifyCode = sign_(g);
@@ -362,7 +362,9 @@ function mailText_(g) {
 }
 function mailHtml_(g) {
   var dept = Core.deptByCode(g.dept), rows = g.subjects.map(function (s, i) {
-    return '<tr><td style="padding:6px 8px;border-bottom:1px solid #eee3d3;color:#6b6457">' + (i + 1) + '</td><td style="padding:6px 8px;border-bottom:1px solid #eee3d3;font-family:Menlo,Consolas,monospace;font-size:12px">' + esc_(s.code) +
+    var y = s.year || g.year || '';
+    return '<tr><td style="padding:6px 8px;border-bottom:1px solid #eee3d3;color:#6b6457">' + (i + 1) + '</td><td style="padding:6px 8px;border-bottom:1px solid #eee3d3">' + esc_(y) +
+      '</td><td style="padding:6px 8px;border-bottom:1px solid #eee3d3;font-family:Menlo,Consolas,monospace;font-size:12px">' + esc_(s.code) +
       '</td><td style="padding:6px 8px;border-bottom:1px solid #eee3d3">' + esc_(s.name) + '</td><td style="padding:6px 8px;border-bottom:1px solid #eee3d3;text-align:right">' + s.credits + '</td></tr>';
   }).join('');
   return '<div style="background:#f5efe3;padding:24px 12px;font-family:Georgia,serif;color:#1e2b2a">' +
@@ -424,14 +426,14 @@ function adminUpdate_(role, b) {
     var g = findReg_(b.regId), before = JSON.stringify({ name: g.name, mobile: g.mobile, dept: g.dept, subjects: g.subjects.map(function (s) { return s.code; }), status: g.status });
     var cur = curriculum_(), who = identity_(g.email), p = b.patch && typeof b.patch === 'object' ? b.patch : {};
     var subjectIds = Array.isArray(p.subjectIds) ? p.subjectIds : null;
-    if (!subjectIds) { // keep current subjects (match by code within the (possibly new) department)
+    if (!subjectIds) { // keep current subjects (match by code within the (possibly new) department, any year)
       var codes = g.subjects.map(function (s) { return s.code + '|' + s.name; });
-      subjectIds = Core.subjectsFor(cur, who.yearCode, p.dept || g.dept).filter(function (s) { return codes.indexOf(s.code + '|' + s.name) >= 0; }).map(function (s) { return s.id; });
+      subjectIds = Core.allSubjectsForDept(cur, p.dept || g.dept).filter(function (s) { return codes.indexOf(s.code + '|' + s.name) >= 0; }).map(function (s) { return s.id; });
     }
-    var v = Core.validateRegistration({ dept: p.dept || g.dept, name: p.name != null ? p.name : g.name, mobile: p.mobile != null ? p.mobile : g.mobile, subjectIds: subjectIds, declaration: true }, who, cur);
+    var v = Core.validateRegistration({ dept: p.dept || g.dept, name: p.name != null ? p.name : g.name, mobile: p.mobile != null ? p.mobile : g.mobile, subjectIds: subjectIds, declaration: true }, who, cur, { anyYearOfDept: true });
     if (!v.ok) { var e = fail_('INVALID', Object.keys(v.errors).map(function (k) { return v.errors[k]; }).join(' ')); throw e; }
     g.name = v.value.name; g.mobile = v.value.mobile; g.dept = v.value.dept;
-    g.subjects = v.value.subjects.map(function (s) { return { code: s.code, name: s.name, credits: s.credits }; });
+    g.subjects = v.value.subjects.map(function (s) { return { code: s.code, name: s.name, credits: s.credits, year: s.year }; });
     g.totalCredits = v.value.totalCredits; g.updatedAt = new Date().toISOString(); g.updatedBy = role.email;
     g.verifyCode = sign_(g);
     writeReg_(g);

@@ -1743,20 +1743,24 @@ var Core = (() => {
     LOGO_DATA_URI: () => LOGO_DATA_URI,
     MOBILE_RE: () => MOBILE_RE,
     NAME_RE: () => NAME_RE,
+    PUBLISHED_YEARS: () => PUBLISHED_YEARS,
     SERVICE_NAME: () => SERVICE_NAME,
     STUDENT_EMAIL_RE: () => STUDENT_EMAIL_RE,
     SUPER_ADMINS: () => SUPER_ADMINS,
     YEAR_LABEL: () => YEAR_LABEL,
     YEAR_ORDINAL: () => YEAR_ORDINAL,
+    allSubjectsForDept: () => allSubjectsForDept,
     applyRosterOverride: () => applyRosterOverride,
     canSeeDept: () => canSeeDept,
     cellSafe: () => cellSafe,
     codeFromBytes: () => codeFromBytes,
     departmentsFor: () => departmentsFor,
+    departmentsOffering: () => departmentsOffering,
     deptByCode: () => deptByCode,
     engineeringYear: () => engineeringYear,
     fmtDateTime: () => fmtDateTime,
     formatRegId: () => formatRegId,
+    groupSubjectsByYear: () => groupSubjectsByYear,
     normalizeMobile: () => normalizeMobile,
     normalizeName: () => normalizeName,
     parseStudentEmail: () => parseStudentEmail,
@@ -1764,6 +1768,8 @@ var Core = (() => {
     regSeq: () => regSeq,
     registrationHtml: () => registrationHtml,
     roleFor: () => roleFor,
+    subjectYearOf: () => subjectYearOf,
+    subjectsByYearForDept: () => subjectsByYearForDept,
     subjectsFor: () => subjectsFor,
     sumCredits: () => sumCredits,
     validateRegistration: () => validateRegistration,
@@ -1900,6 +1906,7 @@ var Core = (() => {
     }
     return out;
   }
+  var PUBLISHED_YEARS = ["E2", "E3", "E4"];
   function subjectsFor(c, year, dept) {
     if (!year || !dept) return [];
     return c[year] && c[year][dept] || [];
@@ -1907,6 +1914,42 @@ var Core = (() => {
   function departmentsFor(c, year) {
     if (!year || !c[year]) return [];
     return DEPARTMENTS.map((d) => d.code).filter((d) => (c[year][d] || []).length > 0);
+  }
+  function departmentsOffering(c) {
+    return DEPARTMENTS.map((d) => d.code).filter((d) => subjectsByYearForDept(c, d).length > 0);
+  }
+  function subjectsByYearForDept(c, dept) {
+    if (!dept) return [];
+    return PUBLISHED_YEARS.map((year) => ({ year, subjects: subjectsFor(c, year, dept) })).filter((g) => g.subjects.length > 0);
+  }
+  function allSubjectsForDept(c, dept) {
+    return subjectsByYearForDept(c, dept).flatMap((g) => g.subjects.map((s) => ({ ...s, year: g.year })));
+  }
+  function subjectYearOf(s, fallbackYear, c, dept) {
+    const y = String(s.year || "").toUpperCase();
+    if (/^E[2-4]$/.test(y)) return y;
+    const id = String(s.id || "");
+    if (/^E[2-4]-/.test(id)) return id.slice(0, 2);
+    if (c && dept) {
+      for (const year of PUBLISHED_YEARS) {
+        if (subjectsFor(c, year, dept).some((x) => x.code === s.code && x.name === s.name)) return year;
+      }
+    }
+    return fallbackYear || "";
+  }
+  function groupSubjectsByYear(subjects, fallbackYear, c, dept) {
+    const buckets = /* @__PURE__ */ new Map();
+    for (const s of subjects) {
+      const y = subjectYearOf(s, fallbackYear, c, dept) || fallbackYear || "—";
+      const list = buckets.get(y) || [];
+      list.push(s);
+      buckets.set(y, list);
+    }
+    const rank = (y) => {
+      const i = PUBLISHED_YEARS.indexOf(y);
+      return i < 0 ? 99 : i;
+    };
+    return [...buckets.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([year, subs]) => ({ year, subjects: subs }));
   }
   var sumCredits = (subs) => Math.round(subs.reduce((a, s) => a + (Number(s.credits) || 0), 0) * 10) / 10;
   var normalizeName = (s) => String(s || "").toUpperCase().replace(/[^A-Z .']/g, " ").replace(/\s+/g, " ").replace(/\s*\.\s*/g, ". ").replace(/\s+/g, " ").trim();
@@ -1918,15 +1961,16 @@ var Core = (() => {
     return d;
   };
   var MOBILE_RE = /^[6-9]\d{9}$/;
-  function validateRegistration(input, student, c) {
+  function validateRegistration(input, student, c, opts) {
     const errors = {};
+    const anyYear = !!(opts == null ? void 0 : opts.anyYearOfDept);
     if (!student.ok || !student.eligible || !student.yearCode) {
       errors.student = student.reason || "This account is not eligible for semester registration.";
     }
     const dept = String(input.dept || "").toUpperCase().slice(0, 12);
-    const all = subjectsFor(c, student.yearCode, dept);
+    const all = anyYear ? allSubjectsForDept(c, dept) : subjectsFor(c, student.yearCode, dept).map((s) => ({ ...s, year: student.yearCode || "E2" }));
     if (!deptByCode(dept)) errors.dept = "Please choose your department.";
-    else if (!all.length) errors.dept = "Subjects for this year and department are not yet published.";
+    else if (!all.length) errors.dept = anyYear ? "Subjects for this department are not yet published." : "Subjects for this year and department are not yet published.";
     const name = normalizeName(String(input.name || "").slice(0, 200));
     if (!name) errors.name = "Enter your name exactly as printed on your 10th class marks memo.";
     else if (!NAME_RE.test(name) || name.replace(/[^A-Z]/g, "").length < 3)
@@ -1935,8 +1979,10 @@ var Core = (() => {
     if (!MOBILE_RE.test(mobile)) errors.mobile = "Enter a valid 10-digit Indian mobile number (starts with 6, 7, 8 or 9).";
     const ids = Array.isArray(input.subjectIds) ? Array.from(new Set(input.subjectIds.slice(0, 80).map((x) => String(x).slice(0, 64)))) : [];
     const chosen = all.filter((s) => ids.includes(s.id));
-    if (!chosen.length) errors.subjects = "Tick the subjects you are registering for.";
-    else if (chosen.length !== ids.length) errors.subjects = "One or more selected subjects are not offered for your year and department.";
+    if (!ids.length) errors.subjects = "Tick at least one subject you are registering for.";
+    else if (!chosen.length || chosen.length !== ids.length) {
+      errors.subjects = anyYear ? "One or more selected subjects are not offered in this department." : "One or more selected subjects are not offered for your year and department.";
+    }
     if (input.declaration !== true) errors.declaration = "Please read the instructions and tick the declaration.";
     const ok = Object.keys(errors).length === 0;
     return ok ? { ok, errors, value: { dept, name, mobile, subjects: chosen, totalCredits: sumCredits(chosen) } } : { ok, errors };
@@ -1997,9 +2043,10 @@ var Core = (() => {
   function registrationHtml(r, opts) {
     const dept = deptByCode(r.dept);
     const year = YEAR_LABEL[r.year] || r.year;
-    const rows = r.subjects.map(
-      (s, i) => `<tr><td class="c">${i + 1}</td><td class="c mono">${esc(s.code)}</td><td>${esc(s.name)}</td><td class="c">${fmtCredits(Number(s.credits))}</td></tr>`
-    ).join("");
+    const rows = r.subjects.map((s, i) => {
+      const sy = String(s.year || r.year || "");
+      return `<tr><td class="c">${i + 1}</td><td class="c">${esc(sy)}</td><td class="c mono">${esc(s.code)}</td><td>${esc(s.name)}</td><td class="c">${fmtCredits(Number(s.credits))}</td></tr>`;
+    }).join("");
     const ins = INSTRUCTIONS.map((t, i) => `<p class="ins">${i + 1}. ${esc(t)}</p>`).join("");
     return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(r.regId)} - Semester Registration</title>
 <style>
@@ -2053,10 +2100,10 @@ ${opts.preview ? '<div class="preview">PREVIEW / DEMO COPY - generated from samp
   <tr><td><b>REG. NO:</b> <span class="mono">${esc(r.regId)}</span></td><td><b>REGISTERED ON:</b> ${esc(fmtDateTime(r.createdAt))}</td></tr>
 </table>
 <table class="subs">
-  <tr><td class="cap" colspan="4">SUBJECTS REGISTERED FOR THE ${ACADEMIC.semesterLabel}, ${ACADEMIC.ayShort}</td></tr>
-  <tr><th width="8%">SNO</th><th width="20%">SUBCODE</th><th>SUBNAME</th><th width="12%">CREDITS</th></tr>
+  <tr><td class="cap" colspan="5">SUBJECTS REGISTERED FOR THE ${ACADEMIC.semesterLabel}, ${ACADEMIC.ayShort}</td></tr>
+  <tr><th width="8%">SNO</th><th width="10%">YEAR</th><th width="18%">SUBCODE</th><th>SUBNAME</th><th width="12%">CREDITS</th></tr>
   ${rows}
-  <tr class="tot"><td colspan="3" style="text-align:right">TOTAL CREDITS REGISTERED</td><td class="c">${fmtCredits(Number(r.totalCredits))}</td></tr>
+  <tr class="tot"><td colspan="4" style="text-align:right">TOTAL CREDITS REGISTERED</td><td class="c">${fmtCredits(Number(r.totalCredits))}</td></tr>
 </table>
 <h4>General Instruction for Students:</h4>
 ${ins}
@@ -3289,7 +3336,7 @@ function settings_() {
 function config_() {
   var c = CacheService.getScriptCache(), hit = c.get('config');
   if (hit) return JSON.parse(hit);
-  var out = { term: Core.ACADEMIC, settings: settings_(), curriculum: curriculum_() };
+  var out = { term: Core.ACADEMIC, settings: settings_(), curriculum: curriculum_(), features: { crossYearSubjects: true } };
   try { c.put('config', JSON.stringify(out), 60); } catch (e) { }
   return out;
 }
@@ -3336,7 +3383,7 @@ function register_(user, body) {
   var cur = curriculum_();
   var who = identity_(user.email);
   var input = body.registration && typeof body.registration === 'object' ? body.registration : {};
-  var v = Core.validateRegistration({ dept: input.dept, name: input.name, mobile: input.mobile, subjectIds: input.subjectIds, declaration: input.declaration === true }, who, cur);
+  var v = Core.validateRegistration({ dept: input.dept, name: input.name, mobile: input.mobile, subjectIds: input.subjectIds, declaration: input.declaration === true }, who, cur, { anyYearOfDept: true });
   if (!v.ok) { var e = fail_('INVALID', 'Please correct the highlighted fields.'); e.fields = v.errors; throw e; }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) throw fail_('BUSY', 'Many students are registering right now. Please press Submit again.');
@@ -3348,7 +3395,7 @@ function register_(user, body) {
     g = {
       regId: nextRegId_(regs, v.value.dept, who.yearCode), createdAt: new Date().toISOString(), email: user.email,
       studentId: who.id, name: v.value.name, mobile: v.value.mobile, year: who.yearCode, dept: v.value.dept,
-      termKey: Core.ACADEMIC.termKey, subjects: v.value.subjects.map(function (s) { return { code: s.code, name: s.name, credits: s.credits }; }),
+      termKey: Core.ACADEMIC.termKey, subjects: v.value.subjects.map(function (s) { return { code: s.code, name: s.name, credits: s.credits, year: s.year }; }),
       totalCredits: v.value.totalCredits, status: ACTIVE, emailStatus: 'Pending',
     };
     g.verifyCode = sign_(g);
@@ -3425,7 +3472,9 @@ function mailText_(g) {
 }
 function mailHtml_(g) {
   var dept = Core.deptByCode(g.dept), rows = g.subjects.map(function (s, i) {
-    return '<tr><td style="padding:6px 8px;border-bottom:1px solid #eee3d3;color:#6b6457">' + (i + 1) + '</td><td style="padding:6px 8px;border-bottom:1px solid #eee3d3;font-family:Menlo,Consolas,monospace;font-size:12px">' + esc_(s.code) +
+    var y = s.year || g.year || '';
+    return '<tr><td style="padding:6px 8px;border-bottom:1px solid #eee3d3;color:#6b6457">' + (i + 1) + '</td><td style="padding:6px 8px;border-bottom:1px solid #eee3d3">' + esc_(y) +
+      '</td><td style="padding:6px 8px;border-bottom:1px solid #eee3d3;font-family:Menlo,Consolas,monospace;font-size:12px">' + esc_(s.code) +
       '</td><td style="padding:6px 8px;border-bottom:1px solid #eee3d3">' + esc_(s.name) + '</td><td style="padding:6px 8px;border-bottom:1px solid #eee3d3;text-align:right">' + s.credits + '</td></tr>';
   }).join('');
   return '<div style="background:#f5efe3;padding:24px 12px;font-family:Georgia,serif;color:#1e2b2a">' +
@@ -3487,14 +3536,14 @@ function adminUpdate_(role, b) {
     var g = findReg_(b.regId), before = JSON.stringify({ name: g.name, mobile: g.mobile, dept: g.dept, subjects: g.subjects.map(function (s) { return s.code; }), status: g.status });
     var cur = curriculum_(), who = identity_(g.email), p = b.patch && typeof b.patch === 'object' ? b.patch : {};
     var subjectIds = Array.isArray(p.subjectIds) ? p.subjectIds : null;
-    if (!subjectIds) { // keep current subjects (match by code within the (possibly new) department)
+    if (!subjectIds) { // keep current subjects (match by code within the (possibly new) department, any year)
       var codes = g.subjects.map(function (s) { return s.code + '|' + s.name; });
-      subjectIds = Core.subjectsFor(cur, who.yearCode, p.dept || g.dept).filter(function (s) { return codes.indexOf(s.code + '|' + s.name) >= 0; }).map(function (s) { return s.id; });
+      subjectIds = Core.allSubjectsForDept(cur, p.dept || g.dept).filter(function (s) { return codes.indexOf(s.code + '|' + s.name) >= 0; }).map(function (s) { return s.id; });
     }
-    var v = Core.validateRegistration({ dept: p.dept || g.dept, name: p.name != null ? p.name : g.name, mobile: p.mobile != null ? p.mobile : g.mobile, subjectIds: subjectIds, declaration: true }, who, cur);
+    var v = Core.validateRegistration({ dept: p.dept || g.dept, name: p.name != null ? p.name : g.name, mobile: p.mobile != null ? p.mobile : g.mobile, subjectIds: subjectIds, declaration: true }, who, cur, { anyYearOfDept: true });
     if (!v.ok) { var e = fail_('INVALID', Object.keys(v.errors).map(function (k) { return v.errors[k]; }).join(' ')); throw e; }
     g.name = v.value.name; g.mobile = v.value.mobile; g.dept = v.value.dept;
-    g.subjects = v.value.subjects.map(function (s) { return { code: s.code, name: s.name, credits: s.credits }; });
+    g.subjects = v.value.subjects.map(function (s) { return { code: s.code, name: s.name, credits: s.credits, year: s.year }; });
     g.totalCredits = v.value.totalCredits; g.updatedAt = new Date().toISOString(); g.updatedBy = role.email;
     g.verifyCode = sign_(g);
     writeReg_(g);

@@ -18,6 +18,8 @@ export interface RegSubject {
   code: string;
   name: string;
   credits: number;
+  /** Curriculum year (E2/E3/E4). Absent on registrations stored before this field existed. */
+  year?: string;
 }
 export interface RegistrationRecord {
   regId: string;
@@ -62,9 +64,10 @@ export function registrationHtml(
   const dept = deptByCode(r.dept);
   const year = YEAR_LABEL[r.year as YearCode] || r.year;
   const rows = r.subjects
-    .map(
-      (s, i) => `<tr><td class="c">${i + 1}</td><td class="c mono">${esc(s.code)}</td><td>${esc(s.name)}</td><td class="c">${fmtCredits(Number(s.credits))}</td></tr>`,
-    )
+    .map((s, i) => {
+      const sy = String(s.year || r.year || '');
+      return `<tr><td class="c">${i + 1}</td><td class="c">${esc(sy)}</td><td class="c mono">${esc(s.code)}</td><td>${esc(s.name)}</td><td class="c">${fmtCredits(Number(s.credits))}</td></tr>`;
+    })
     .join('');
   const ins = INSTRUCTIONS.map((t, i) => `<p class="ins">${i + 1}. ${esc(t)}</p>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(r.regId)} - Semester Registration</title>
@@ -119,10 +122,10 @@ ${opts.preview ? '<div class="preview">PREVIEW / DEMO COPY - generated from samp
   <tr><td><b>REG. NO:</b> <span class="mono">${esc(r.regId)}</span></td><td><b>REGISTERED ON:</b> ${esc(fmtDateTime(r.createdAt))}</td></tr>
 </table>
 <table class="subs">
-  <tr><td class="cap" colspan="4">SUBJECTS REGISTERED FOR THE ${ACADEMIC.semesterLabel}, ${ACADEMIC.ayShort}</td></tr>
-  <tr><th width="8%">SNO</th><th width="20%">SUBCODE</th><th>SUBNAME</th><th width="12%">CREDITS</th></tr>
+  <tr><td class="cap" colspan="5">SUBJECTS REGISTERED FOR THE ${ACADEMIC.semesterLabel}, ${ACADEMIC.ayShort}</td></tr>
+  <tr><th width="8%">SNO</th><th width="10%">YEAR</th><th width="18%">SUBCODE</th><th>SUBNAME</th><th width="12%">CREDITS</th></tr>
   ${rows}
-  <tr class="tot"><td colspan="3" style="text-align:right">TOTAL CREDITS REGISTERED</td><td class="c">${fmtCredits(Number(r.totalCredits))}</td></tr>
+  <tr class="tot"><td colspan="4" style="text-align:right">TOTAL CREDITS REGISTERED</td><td class="c">${fmtCredits(Number(r.totalCredits))}</td></tr>
 </table>
 <h4>General Instruction for Students:</h4>
 ${ins}

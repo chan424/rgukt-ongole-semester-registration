@@ -209,6 +209,8 @@ export interface Subject {
 }
 export type Curriculum = Record<string, Record<string, Subject[]>>;
 
+export const PUBLISHED_YEARS: YearCode[] = ['E2', 'E3', 'E4'];
+
 export function subjectsFor(c: Curriculum, year: string | null, dept: string): Subject[] {
   if (!year || !dept) return [];
   return (c[year] && c[year][dept]) || [];
@@ -216,6 +218,57 @@ export function subjectsFor(c: Curriculum, year: string | null, dept: string): S
 export function departmentsFor(c: Curriculum, year: string | null): string[] {
   if (!year || !c[year]) return [];
   return DEPARTMENTS.map((d) => d.code).filter((d) => (c[year][d] || []).length > 0);
+}
+/** Departments that have at least one subject in E2, E3 or E4. */
+export function departmentsOffering(c: Curriculum): string[] {
+  return DEPARTMENTS.map((d) => d.code).filter((d) => subjectsByYearForDept(c, d).length > 0);
+}
+/** Active subjects of one department, grouped E2 → E3 → E4. */
+export function subjectsByYearForDept(c: Curriculum, dept: string): { year: YearCode; subjects: Subject[] }[] {
+  if (!dept) return [];
+  return PUBLISHED_YEARS.map((year) => ({ year, subjects: subjectsFor(c, year, dept) })).filter((g) => g.subjects.length > 0);
+}
+export type YearTaggedSubject = Subject & { year: YearCode };
+/** Flat list of a department's active subjects across E2–E4, each tagged with its year. */
+export function allSubjectsForDept(c: Curriculum, dept: string): YearTaggedSubject[] {
+  return subjectsByYearForDept(c, dept).flatMap((g) => g.subjects.map((s) => ({ ...s, year: g.year })));
+}
+/** Year a registered subject belongs to. Old rows have no year field; we then use the registration year. */
+export function subjectYearOf(
+  s: { year?: string; id?: string; code?: string; name?: string },
+  fallbackYear: string,
+  c?: Curriculum,
+  dept?: string,
+): string {
+  const y = String(s.year || '').toUpperCase();
+  if (/^E[2-4]$/.test(y)) return y;
+  const id = String(s.id || '');
+  if (/^E[2-4]-/.test(id)) return id.slice(0, 2);
+  if (c && dept) {
+    for (const year of PUBLISHED_YEARS) {
+      if (subjectsFor(c, year, dept).some((x) => x.code === s.code && x.name === s.name)) return year;
+    }
+  }
+  return fallbackYear || '';
+}
+export function groupSubjectsByYear<T extends { year?: string; id?: string; code?: string; name?: string }>(
+  subjects: T[],
+  fallbackYear: string,
+  c?: Curriculum,
+  dept?: string,
+): { year: string; subjects: T[] }[] {
+  const buckets = new Map<string, T[]>();
+  for (const s of subjects) {
+    const y = subjectYearOf(s, fallbackYear, c, dept) || fallbackYear || '—';
+    const list = buckets.get(y) || [];
+    list.push(s);
+    buckets.set(y, list);
+  }
+  const rank = (y: string) => {
+    const i = PUBLISHED_YEARS.indexOf(y as YearCode);
+    return i < 0 ? 99 : i;
+  };
+  return [...buckets.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([year, subs]) => ({ year, subjects: subs }));
 }
 export const sumCredits = (subs: { credits: number }[]) =>
   Math.round(subs.reduce((a, s) => a + (Number(s.credits) || 0), 0) * 10) / 10;
@@ -251,22 +304,26 @@ export interface CleanRegistration {
   dept: string;
   name: string;
   mobile: string;
-  subjects: Subject[];
+  subjects: YearTaggedSubject[];
   totalCredits: number;
 }
 export function validateRegistration(
   input: Partial<RegistrationInput>,
   student: StudentIdentity,
   c: Curriculum,
+  opts?: { anyYearOfDept?: boolean },
 ): { ok: boolean; errors: Record<string, string>; value?: CleanRegistration } {
   const errors: Record<string, string> = {};
+  const anyYear = !!opts?.anyYearOfDept;
   if (!student.ok || !student.eligible || !student.yearCode) {
     errors.student = student.reason || 'This account is not eligible for semester registration.';
   }
   const dept = String(input.dept || '').toUpperCase().slice(0, 12);
-  const all = subjectsFor(c, student.yearCode, dept);
+  const all: YearTaggedSubject[] = anyYear
+    ? allSubjectsForDept(c, dept)
+    : subjectsFor(c, student.yearCode, dept).map((s) => ({ ...s, year: (student.yearCode || 'E2') as YearCode }));
   if (!deptByCode(dept)) errors.dept = 'Please choose your department.';
-  else if (!all.length) errors.dept = 'Subjects for this year and department are not yet published.';
+  else if (!all.length) errors.dept = anyYear ? 'Subjects for this department are not yet published.' : 'Subjects for this year and department are not yet published.';
   const name = normalizeName(String(input.name || '').slice(0, 200));
   if (!name) errors.name = 'Enter your name exactly as printed on your 10th class marks memo.';
   else if (!NAME_RE.test(name) || name.replace(/[^A-Z]/g, '').length < 3)
@@ -275,8 +332,12 @@ export function validateRegistration(
   if (!MOBILE_RE.test(mobile)) errors.mobile = 'Enter a valid 10-digit Indian mobile number (starts with 6, 7, 8 or 9).';
   const ids = Array.isArray(input.subjectIds) ? Array.from(new Set(input.subjectIds.slice(0, 80).map((x) => String(x).slice(0, 64)))) : [];
   const chosen = all.filter((s) => ids.includes(s.id));
-  if (!chosen.length) errors.subjects = 'Tick the subjects you are registering for.';
-  else if (chosen.length !== ids.length) errors.subjects = 'One or more selected subjects are not offered for your year and department.';
+  if (!ids.length) errors.subjects = 'Tick at least one subject you are registering for.';
+  else if (!chosen.length || chosen.length !== ids.length) {
+    errors.subjects = anyYear
+      ? 'One or more selected subjects are not offered in this department.'
+      : 'One or more selected subjects are not offered for your year and department.';
+  }
   if (input.declaration !== true) errors.declaration = 'Please read the instructions and tick the declaration.';
   const ok = Object.keys(errors).length === 0;
   return ok
