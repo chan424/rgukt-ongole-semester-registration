@@ -9,7 +9,6 @@ import {
   parseStudentEmail,
   regSeq,
   roleFor,
-  subjectsFor,
   validateRegistration,
   verifyPayload,
   type Curriculum,
