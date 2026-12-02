@@ -179,6 +179,15 @@ function findReg_(regId) {
 function activeRegFor_(email) {
   return allRegs_().filter(function (g) { return g.email === email && g.termKey === Core.ACADEMIC.termKey && g.status === ACTIVE; })[0] || null;
 }
+function latestReopenedRegFor_(email) {
+  var list = allRegs_().filter(function (g) { return g.email === email && g.termKey === Core.ACADEMIC.termKey && g.status === 'Re-opened'; });
+  list.sort(function (a, b) {
+    var ta = Date.parse(a.updatedAt || a.createdAt || '') || 0;
+    var tb = Date.parse(b.updatedAt || b.createdAt || '') || 0;
+    return tb - ta;
+  });
+  return list[0] || null;
+}
 function audit_(actor, action, regId, details) {
   var d = typeof details === 'string' ? details : JSON.stringify(details);
   sheet_(APP.AUDIT_SHEET).appendRow([new Date(), actor, action, regId || '', String(d || '').slice(0, 45000)].map(cell_));
@@ -271,6 +280,7 @@ function me_(user, role) {
   if (role.role === 'student') {
     out.identity = identity_(user.email);
     out.registration = publicReg_(activeRegFor_(user.email));
+    if (!out.registration) out.priorRegistration = publicReg_(latestReopenedRegFor_(user.email));
   }
   return out;
 }

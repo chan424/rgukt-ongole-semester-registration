@@ -1770,6 +1770,7 @@ var Core = (() => {
     regSeq: () => regSeq,
     registrationHtml: () => registrationHtml,
     roleFor: () => roleFor,
+    subjectIdsMatchingPrior: () => subjectIdsMatchingPrior,
     subjectYearOf: () => subjectYearOf,
     subjectsByYearForDept: () => subjectsByYearForDept,
     subjectsFor: () => subjectsFor,
@@ -1953,6 +1954,27 @@ var Core = (() => {
     if (!ownYearIds.length || picked.length !== ownYearIds.length) return false;
     const set = new Set(picked);
     return ownYearIds.every((id) => set.has(id));
+  }
+  function subjectIdsMatchingPrior(prior, c, dept) {
+    const pool = allSubjectsForDept(c, dept);
+    const used = /* @__PURE__ */ new Set();
+    const ids = [];
+    for (const p of prior || []) {
+      const pid = String(p.id || "");
+      let hit = pid ? pool.find((s) => s.id === pid) : void 0;
+      if (!hit && p.code) {
+        const code = String(p.code).trim();
+        const name = String(p.name || "").trim().toLowerCase();
+        const byCode = pool.filter((s) => s.code === code);
+        if (byCode.length === 1) hit = byCode[0];
+        else if (byCode.length > 1 && name) hit = byCode.find((s) => s.name.trim().toLowerCase() === name);
+      }
+      if (hit && !used.has(hit.id)) {
+        used.add(hit.id);
+        ids.push(hit.id);
+      }
+    }
+    return ids;
   }
   function subjectYearOf(s, fallbackYear, c, dept) {
     const y = String(s.year || "").toUpperCase();
@@ -3328,6 +3350,15 @@ function findReg_(regId) {
 function activeRegFor_(email) {
   return allRegs_().filter(function (g) { return g.email === email && g.termKey === Core.ACADEMIC.termKey && g.status === ACTIVE; })[0] || null;
 }
+function latestReopenedRegFor_(email) {
+  var list = allRegs_().filter(function (g) { return g.email === email && g.termKey === Core.ACADEMIC.termKey && g.status === 'Re-opened'; });
+  list.sort(function (a, b) {
+    var ta = Date.parse(a.updatedAt || a.createdAt || '') || 0;
+    var tb = Date.parse(b.updatedAt || b.createdAt || '') || 0;
+    return tb - ta;
+  });
+  return list[0] || null;
+}
 function audit_(actor, action, regId, details) {
   var d = typeof details === 'string' ? details : JSON.stringify(details);
   sheet_(APP.AUDIT_SHEET).appendRow([new Date(), actor, action, regId || '', String(d || '').slice(0, 45000)].map(cell_));
@@ -3420,6 +3451,7 @@ function me_(user, role) {
   if (role.role === 'student') {
     out.identity = identity_(user.email);
     out.registration = publicReg_(activeRegFor_(user.email));
+    if (!out.registration) out.priorRegistration = publicReg_(latestReopenedRegFor_(user.email));
   }
   return out;
 }

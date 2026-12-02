@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import curriculumJson from '../src/data/curriculum.json';
 import {
   ACADEMIC, DEPARTMENTS, applyRosterOverride, codeFromBytes, departmentsFor, engineeringYear, normalizeMobile, normalizeName, parseStudentEmail,
-  allSubjectsForDept, departmentsOffering, groupSubjectsByYear, isYearScopedAutoTick, roleFor, subjectYearOf,
+  allSubjectsForDept, departmentsOffering, groupSubjectsByYear, isYearScopedAutoTick, roleFor, subjectIdsMatchingPrior, subjectYearOf,
   subjectsByYearForDept, subjectsFor, sumCredits, validateRegistration, type Curriculum,
 } from '../src/shared/core';
 import { registrationHtml } from '../src/shared/pdf';
@@ -296,6 +296,21 @@ describe('year-scoped auto-tick detection', () => {
     expect(isYearScopedAutoTick([...e4, e3[0]], e4)).toBe(false);
     expect(isYearScopedAutoTick([], e4)).toBe(false);
     expect(isYearScopedAutoTick(e4, [])).toBe(false);
+  });
+  it('maps a previous registration onto the current list and drops retired codes like 23EEXX46', () => {
+    const ids = subjectIdsMatchingPrior(
+      [
+        { code: '23EE3204', name: 'Elective-1: Power System Operation & Control' },
+        { code: '23EEXX46', name: 'Elective-2: Measurement and Instrumentation' },
+        { code: '23EG3283', name: 'English Language Communication skills lab-3' },
+      ],
+      cur,
+      'EEE',
+    );
+    expect(ids).toContain('E3-EEE-01');
+    expect(ids).toContain('E3-EEE-05');
+    expect(ids).not.toContain('E3-EEE-02'); // now 23EE3205 NCES, not 23EEXX46
+    expect(ids.some((id) => id.startsWith('E4-'))).toBe(false); // do not tick E4 22EE4246 Measurements
   });
 });
 

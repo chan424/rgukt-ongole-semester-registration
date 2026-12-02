@@ -268,6 +268,29 @@ export function isYearScopedAutoTick(picked: string[], ownYearIds: string[]): bo
   const set = new Set(picked);
   return ownYearIds.every((id) => set.has(id));
 }
+/** Map a previous registration's subjects onto the current curriculum. Match by subject id, then by unique code (and name if the code is shared). Dropped codes (e.g. 23EEXX46) are omitted. */
+export function subjectIdsMatchingPrior(
+  prior: Array<{ id?: string; code?: string; name?: string }>,
+  c: Curriculum,
+  dept: string,
+): string[] {
+  const pool = allSubjectsForDept(c, dept);
+  const used = new Set<string>();
+  const ids: string[] = [];
+  for (const p of prior || []) {
+    const pid = String(p.id || '');
+    let hit = pid ? pool.find((s) => s.id === pid) : undefined;
+    if (!hit && p.code) {
+      const code = String(p.code).trim();
+      const name = String(p.name || '').trim().toLowerCase();
+      const byCode = pool.filter((s) => s.code === code);
+      if (byCode.length === 1) hit = byCode[0];
+      else if (byCode.length > 1 && name) hit = byCode.find((s) => s.name.trim().toLowerCase() === name);
+    }
+    if (hit && !used.has(hit.id)) { used.add(hit.id); ids.push(hit.id); }
+  }
+  return ids;
+}
 /** Year a registered subject belongs to. Old rows have no year field; we then use the registration year. */
 export function subjectYearOf(
   s: { year?: string; id?: string; code?: string; name?: string },
