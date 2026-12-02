@@ -14,6 +14,8 @@ import { StudentPage } from './pages/Student';
 import { AdminPage } from './pages/Admin';
 import { VerifyPage } from './pages/Verify';
 import { Denied } from './pages/Gates';
+import { LegalPage } from './pages/Legal';
+import { CONTACT_EMAIL, SERVICE_NAME } from './shared/core';
 
 interface Ctx {
   config: ConfigData;
@@ -26,6 +28,7 @@ interface Ctx {
   setMe: (m: Me) => void;
   handleError: (e: unknown) => void;
   route: Route;
+  backendOk: boolean | null;
 }
 const AppCtx = createContext<Ctx>(null as unknown as Ctx);
 export const useApp = () => useContext(AppCtx);
@@ -43,12 +46,17 @@ function Shell() {
   const toast = useToast();
   const [config, setConfig] = useState<ConfigData>(fallbackConfig);
   const [configWarn, setConfigWarn] = useState('');
+  const [backendOk, setBackendOk] = useState<boolean | null>(PREVIEW ? true : null);
   const [session, setSession] = useState<Session | null>(loadSession);
   const [me, setMe] = useState<Me | null>(null);
   const [meLoading, setMeLoading] = useState(!!session);
 
   useEffect(() => {
-    api.config().then(setConfig, () => setConfigWarn('Could not reach the registration server. Showing the published subject list; sign-in may not work until the connection is back.'));
+    if (PREVIEW) return;
+    api.config().then(
+      (c) => { setConfig(c); setBackendOk(true); },
+      () => { setBackendOk(false); setConfigWarn('Registration will reopen shortly.'); },
+    );
   }, []);
 
   const signOut = useCallback((msg?: string) => {
@@ -112,13 +120,14 @@ function Shell() {
     return () => clearInterval(t);
   }, [session, signOut]);
 
-  const ctx: Ctx = { config, session, me, meLoading, signIn, signOut, refreshMe, setMe, handleError, route };
+  const ctx: Ctx = { config, session, me, meLoading, signIn, signOut, refreshMe, setMe, handleError, route, backendOk };
   const p = route.parts[0] || '';
   let page;
   if (p === 'verify') page = <VerifyPage />;
   else if (p === 'register' || p === 'my') page = <StudentPage />;
   else if (p === 'admin') page = <AdminPage />;
   else if (p === 'denied') page = <Denied />;
+  else if (p === 'privacy' || p === 'terms') page = <LegalPage />;
   else page = <Landing />;
 
   const s = config.settings;
@@ -162,7 +171,7 @@ function Shell() {
       {s.announcement && (
         <Banner tone={s.tone === 'warn' ? 'warn' : s.tone === 'success' ? 'success' : 'info'} className="announce no-print">{s.announcement}</Banner>
       )}
-      {configWarn && <Banner tone="warn" className="announce">{configWarn}</Banner>}
+      {configWarn && <Banner tone="info" className="announce">{configWarn}</Banner>}
       <main>{page}</main>
       <footer className="site no-print">
         <div className="wrap">
@@ -174,6 +183,12 @@ function Shell() {
             <div>Office of the Dean of Academics</div>
             <div><a href="#/verify">Verify a registration</a> · <a href="https://www.rguktong.ac.in" target="_blank" rel="noreferrer">rguktong.ac.in</a></div>
           </div>
+          <p className="official">
+            This is an official {SERVICE_NAME} service, operated by the institution.
+            Contact: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            {' · '}<a href="#/privacy">Privacy</a>
+            {' · '}<a href="#/terms">Terms</a>
+          </p>
         </div>
       </footer>
     </AppCtx.Provider>

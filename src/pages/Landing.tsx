@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { homeFor, useApp } from '../App';
-import { ACADEMIC } from '../shared/core';
+import { ACADEMIC, CONTACT_EMAIL } from '../shared/core';
 import { previewSession, renderGoogleButton } from '../lib/auth';
 import { PREVIEW } from '../lib/env';
 import { BRAND_LOGO } from '../lib/brand';
@@ -20,13 +20,13 @@ const DEMOS = [
 ];
 
 function SignIn() {
-  const { signIn, session, me, meLoading } = useApp();
+  const { signIn, session, me, meLoading, backendOk } = useApp();
   const ref = useRef<HTMLDivElement>(null);
   const [err, setErr] = useState('');
   useEffect(() => {
-    if (PREVIEW || session || !ref.current) return;
+    if (PREVIEW || session || backendOk !== true || !ref.current) return;
     renderGoogleButton(ref.current, signIn, Math.min(320, ref.current.offsetWidth || 300)).catch((e) => setErr(e.message));
-  }, [session, signIn]);
+  }, [session, signIn, backendOk]);
 
   if (session) {
     return (
@@ -58,6 +58,15 @@ function SignIn() {
             ))}
           </div>
         </>
+      ) : backendOk === false ? (
+        <>
+          <b>Registration will reopen shortly</b>
+          <p className="faint" style={{ fontSize: '.92rem', margin: '8px 0 0' }}>
+            This is an official RGUKT Ongole service. For help, write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+          </p>
+        </>
+      ) : backendOk === null ? (
+        <div className="faint" style={{ fontSize: '.92rem' }}>Loading…</div>
       ) : (
         <>
           <div className="gbtn" ref={ref} aria-label="Sign in with Google" />

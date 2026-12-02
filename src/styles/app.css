@@ -211,6 +211,16 @@ main { flex: 1; padding-bottom: 72px; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 footer.site { border-top: 1px solid var(--line); padding: 28px 0 36px; color: var(--ink-3); font-size: .88rem; background: color-mix(in srgb, var(--paper-2) 60%, transparent); }
 footer.site .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+footer.site .official { flex: 1 0 100%; margin: 4px 0 0; color: var(--ink-2); }
+footer.site a { color: var(--teal); }
+
+.legal { max-width: 720px; padding: 36px 0 64px; }
+.legal h1 { font-family: var(--serif); font-weight: 500; margin: 0 0 12px; }
+.legal h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+.legal p, .legal li { color: var(--ink-2); line-height: 1.6; }
+.legal ul { padding-left: 1.2em; }
+.legal li { margin: 0 0 8px; }
+
 
 /* ---------- student flow ---------- */
 .page-head { padding: 34px 0 18px; }
