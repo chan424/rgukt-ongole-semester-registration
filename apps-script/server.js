@@ -1,5 +1,5 @@
 // =====================================================================================
-//  SERVER  (runs as dataongole@gmail.com; every request is re-checked here)
+//  SERVER  (runs as the script owner, ncs@rguktong.ac.in; every request is re-checked here)
 // =====================================================================================
 var APP = {
   ROOT: 'RGUKT Ongole Semester Registration',
@@ -336,7 +336,7 @@ function deliver_(g, pdf) {
   if (MailApp.getRemainingDailyQuota() < 1) { g.emailStatus = 'Queued (daily mail quota)'; writeReg_(g); return; }
   try {
     MailApp.sendEmail({ to: g.email, subject: 'Semester registration confirmed - ' + g.regId + ' (' + Core.ACADEMIC.semesterLabel + ', ' + Core.ACADEMIC.ayLabel + ')',
-      htmlBody: mailHtml_(g), body: mailText_(g), name: 'RGUKT Ongole - Dean Office (Academics)', attachments: [pdf] });
+      htmlBody: mailHtml_(g), body: mailText_(g), name: Core.SERVICE_NAME, replyTo: Core.CONTACT_EMAIL, attachments: [pdf] });
     g.emailStatus = 'Sent ' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM yyyy, hh:mm a');
   } catch (e) { g.emailStatus = 'Queued (' + String(e.message || e).slice(0, 60) + ')'; }
   writeReg_(g);
@@ -346,7 +346,8 @@ function mailText_(g) {
   return 'Dear ' + g.name + ',\n\nYour registration for ' + Core.ACADEMIC.semesterLabel + ', ' + Core.ACADEMIC.ayLabel + ' is confirmed.\n' +
     'Registration No: ' + g.regId + '\nSubjects: ' + g.subjects.length + ' | Total credits: ' + g.totalCredits +
     '\n\nYour registration form (PDF) is attached. Print it and submit the hard copy to the Office of the Head of the Department.\n' +
-    (verifyUrl_(g) ? 'Verify: ' + verifyUrl_(g) + '\n' : 'Verification code: ' + g.verifyCode + '\n') + '\n- Dean Office (Academics), RGUKT Ongole';
+    (verifyUrl_(g) ? 'Verify: ' + verifyUrl_(g) + '\n' : 'Verification code: ' + g.verifyCode + '\n') +
+    '\nThis is an official message from ' + Core.SERVICE_NAME + ', operated by the institution.\nFor questions, write to ' + Core.CONTACT_EMAIL + '.\n';
 }
 function mailHtml_(g) {
   var dept = Core.deptByCode(g.dept), rows = g.subjects.map(function (s, i) {
@@ -368,7 +369,7 @@ function mailHtml_(g) {
     '<p style="margin:18px 0 6px"><b>Next step:</b> print the attached form, sign it and submit the hard copy to the Office of the Head of the Department.</p>' +
     '<p style="margin:0 0 18px;color:#6b6457;font-size:12px">Verification code <b>' + esc_(g.verifyCode) + '</b>' +
     (appUrl_() ? ' &middot; <a style="color:#15524b" href="' + esc_(verifyUrl_(g)) + '">Verify this registration</a> &middot; <a style="color:#15524b" href="' + esc_(appUrl_()) + '#/my">Open my registration</a>' : '') + '</p>' +
-    '<p style="margin:0;color:#6b6457;font-size:12px">This is an automated message from the RGUKT Ongole semester registration portal. Please do not reply.</p>' +
+    '<p style="margin:0;color:#6b6457;font-size:12px">This is an official message from ' + esc_(Core.SERVICE_NAME) + ', operated by the institution. For questions, write to <a style="color:#15524b" href="mailto:' + esc_(Core.CONTACT_EMAIL) + '">' + esc_(Core.CONTACT_EMAIL) + '</a>.</p>' +
     '</div></div></div>';
 }
 
@@ -485,7 +486,7 @@ function ensureSheet_(ss, name, headers) {
   s.setFrozenRows(1);
   return s;
 }
-/** Run once from the editor (as dataongole@gmail.com). Safe to run again. */
+/** Run once from the editor, signed in as the script owner (ncs@rguktong.ac.in). Safe to run again: it creates a fresh Sheet and Drive folder if none exist, and syncs the Curriculum tab. */
 function setup() {
   var p = props_();
   var rootId = setupFolders_(), root = DriveApp.getFolderById(rootId);
@@ -516,6 +517,7 @@ function setup() {
   ensureSheet_(ss, APP.ROSTER_SHEET, APP.ROSTER_HEADERS);
   var s1 = ss.getSheetByName('Sheet1'); if (s1 && ss.getSheets().length > 1) ss.deleteSheet(s1);
   if (!p.getProperty('VERIFY_SECRET')) p.setProperty('VERIFY_SECRET', Utilities.getUuid() + Utilities.getUuid());
+  syncCurriculum();
   removeTestData();
   if (!appUrl_()) console.warn('PUBLIC_URL Script Property is not set: e-mails and QR codes will carry the verification code only (no link).');
   folderPath_(['PDFs']);

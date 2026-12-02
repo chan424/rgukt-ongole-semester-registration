@@ -21,7 +21,7 @@ const banner = `/**
  * RGUKT Ongole - Semester Registration : Google Apps Script backend
  * ------------------------------------------------------------------
  * GENERATED FILE - edit apps-script/server.js or src/shared/* and run \`npm run build:gs\`.
- * Paste this whole file into Code.gs of an Apps Script project owned by dataongole@gmail.com.
+ * Paste this whole file into Code.gs of an Apps Script project owned by ncs@rguktong.ac.in.
  * No secrets live in this file: they are kept in Project Settings > Script Properties.
  */
 `;

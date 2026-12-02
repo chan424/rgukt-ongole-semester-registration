@@ -19,6 +19,8 @@ export const ACADEMIC = {
 } as const;
 
 export const DOMAIN = 'rguktong.ac.in';
+export const CONTACT_EMAIL = `ncs@${DOMAIN}`;
+export const SERVICE_NAME = 'RGUKT Ongole Semester Registration';
 export const STUDENT_EMAIL_RE = /^[osnr]\d{2}\d+@rguktong\.ac\.in$/i;
 
 export const CAMPUS_BY_PREFIX: Record<string, string> = {
