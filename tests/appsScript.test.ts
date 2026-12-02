@@ -118,6 +118,9 @@ describe('Apps Script backend (Code.gs)', () => {
     expect(env.sheets.get('Curriculum')!.length).toBeGreaterThan(100);
     expect(env.props.VERIFY_SECRET.length).toBeGreaterThan(30);
     expect(env.sheets.get('Registrations')![0].slice(0, 12)).toEqual(['Registration ID', 'Timestamp', 'Email', 'Student ID', 'Name', 'Mobile', 'Year', 'Department', 'Semester', 'Subject Codes', 'Total Credits', 'Status']);
+    const eee = env.sheets.get('Curriculum')!.filter((r) => r[0] === 'E3' && r[1] === 'EEE');
+    expect(eee.find((r) => r[2] === 'E3-EEE-02')![3]).toBe('23EEXX46');
+    expect(eee.find((r) => r[2] === 'E3-EEE-03')).toBeUndefined();
   });
 
   it('public config works without a token; private actions need a valid Google token', () => {
@@ -250,6 +253,9 @@ describe('Apps Script backend (Code.gs)', () => {
     env.props.PUBLIC_URL = 'https://reg.example.edu/';
     env.post({ action: 'resendMine', idToken: tok });
     expect(env.sent[1].body).toMatch(/https:\/\/reg\.example\.edu\/#\/verify\/ONG-202627-S2-CSE-E3-0001\?c=/);
+    expect(env.sent[1]).toMatchObject({ name: 'RGUKT Ongole Semester Registration', replyTo: 'ncs@rguktong.ac.in' });
+    expect(env.sent[1].htmlBody).toMatch(/ncs@rguktong\.ac\.in/);
+    expect((env.sent[1].body + env.sent[1].htmlBody)).not.toMatch(/please do not reply/i);
   });
 
   it('syncCurriculum() copies subject changes into an already-seeded sheet and deactivates retired rows', () => {

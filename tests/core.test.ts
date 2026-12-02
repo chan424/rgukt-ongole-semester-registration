@@ -49,7 +49,7 @@ describe('roles', () => {
   it('students vs rejected accounts', () => {
     expect(roleFor('o231234@rguktong.ac.in').role).toBe('student');
     expect(roleFor('ravi.k@rguktong.ac.in').role).toBe('rejected');
-    expect(roleFor('dataongole@gmail.com').role).toBe('rejected');
+    expect(roleFor('outsider@gmail.com').role).toBe('rejected');
     expect(roleFor('ncs@rguktong.ac.in.evil.com').role).toBe('rejected');
   });
 });

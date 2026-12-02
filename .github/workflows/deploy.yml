@@ -43,10 +43,12 @@ jobs:
     permissions:
       contents: write
     env:
-      # Public identifiers (not secrets): Settings > Secrets and variables > Actions > Variables (see SETUP.md)
-      # Public OAuth client ID (not a secret). A repository variable with the same name overrides it.
+      # Public identifiers (not secrets). To point the live site at a new OAuth client or Apps Script
+      # web app, either: (a) set repository variables VITE_GOOGLE_CLIENT_ID and VITE_APPS_SCRIPT_URL
+      # (Settings > Secrets and variables > Actions > Variables) — they override the defaults below
+      # without a code change — or (b) replace the two quoted defaults here and push.
+      # See docs/MIGRATE-TO-NCS.md.
       VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || '406293612411-v4o1qi0gtgitjubq2hc9vtai9suhd96a.apps.googleusercontent.com' }}
-      # Apps Script web-app URL (public endpoint, not a secret). A repository variable with the same name overrides it.
       VITE_APPS_SCRIPT_URL: ${{ vars.VITE_APPS_SCRIPT_URL || 'https://script.google.com/macros/s/AKfycbzIh_JdULG56eqNoF_Ab9NHrkqTHK46J0LCCsc8nhTwJDvo3fWEs_ury4pMBmNazg0z/exec' }}
       DOMAIN: ${{ vars.CUSTOM_DOMAIN || 'dataong.in' }}
     steps:
