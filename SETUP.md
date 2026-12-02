@@ -9,8 +9,11 @@ Below, **SITE** means the address the site is served from: either the GitHub Pag
 You need two public values at the end: a **Google OAuth Client ID** and the **Apps Script web-app URL**.
 Neither is a secret, and nothing secret is ever stored in this repository.
 
-> Sign in to Google as **dataongole@gmail.com** for steps 1 and 2 - that account will own the
-> Sheet, the Drive folders and send the confirmation e-mails.
+> Sign in to Google as **ncs@rguktong.ac.in** (the official Workspace account) for steps 1 and 2 —
+> that account will own the Sheet, the Drive folders and send the confirmation e-mails.
+> Do not use a personal Gmail account.
+>
+> If you are moving an existing project onto this account, follow [docs/MIGRATE-TO-NCS.md](docs/MIGRATE-TO-NCS.md) instead of starting from scratch.
 
 ---
 
@@ -19,16 +22,15 @@ Neither is a secret, and nothing secret is ever stored in this repository.
 1. Open <https://console.cloud.google.com/> → project picker (top bar) → **New project** →
    name `RGUKT Ongole Registration` → **Create**, then select it.
 2. Left menu → **APIs & Services → OAuth consent screen** (shown as **Google Auth Platform**) → **Get started**.
-   - **App name:** `RGUKT Ongole Semester Registration` · **User support email:** `dataongole@gmail.com` → **Next**
-   - **Audience:** **External** → **Next**
-   - **Contact e-mail:** `dataongole@gmail.com` → **Next** → tick the policy box → **Create**.
-3. **Audience** (left menu) → under *Publishing status* click **Publish app** → **Confirm**.
-   (Only the basic `email`/`profile` scopes are used, so Google does not need to review the app.
-   If you skip this, only "test users" can sign in.)
+   - **App name:** `RGUKT Ongole Semester Registration` · **User support email:** `ncs@rguktong.ac.in` → **Next**
+   - **Audience:** **Internal** (only @rguktong.ac.in accounts) → **Next**
+   - **Contact e-mail:** `ncs@rguktong.ac.in` → **Next** → tick the policy box → **Create**.
+   - Under **Branding** / app links, set **Home page** to your **SITE** and **Privacy policy** to `https://dataong.in/privacy.html` (or `https://<your-site>/privacy.html`).
+3. You do **not** need to publish the app to External users. Internal is enough, and only college accounts can sign in.
 4. **Clients** (left menu) → **Create client**
    - **Application type:** *Web application* · **Name:** `Semester registration web`
    - **Authorized JavaScript origins → Add URI:** your **ORIGIN**
-     (add `http://localhost:5173` too if you will run it locally; add your custom domain later if you use one)
+     (for the live site add `https://dataong.in` and `https://www.dataong.in`; add `http://localhost:5173` too if you will run it locally)
    - **Authorized redirect URIs:** leave empty → **Create**.
 5. Copy the **Client ID** (looks like `1234…-abc….apps.googleusercontent.com`). You will paste it twice.
 
@@ -46,21 +48,21 @@ Neither is a secret, and nothing secret is ever stored in this repository.
 
    | Property | Value | Required |
    |---|---|---|
-   | `GOOGLE_CLIENT_ID` | the Client ID from step 1.5 - **already built in** as the default; add it only to use a different client | optional |
-   | `PUBLIC_URL` | your **SITE** (e.g. `https://reg.example.in/`) - used for the QR code and links in PDFs/e-mails. Defaults to the GitHub Pages address; set it for a custom domain, or `none` to print only the verification code. | optional |
+   | `GOOGLE_CLIENT_ID` | the Client ID from step 1.5. Set this whenever you create a new client (do not rely on an old built-in default). | required for a new client |
+   | `PUBLIC_URL` | your **SITE** (e.g. `https://dataong.in/`) - used for the QR code and links in PDFs/e-mails. Defaults to `https://dataong.in/`; set `none` to print only the verification code. | optional |
 
    → **Save script properties**. Do **not** add the others by hand - `setup()` creates
    `SPREADSHEET_ID`, `ROOT_FOLDER_ID`, a random `VERIFY_SECRET` (never share or change that one:
    it signs the QR verification codes).
 6. **Editor** → function dropdown (top) → **setup** → **Run**.
-   First run asks for permission: **Review permissions** → choose `dataongole@gmail.com` →
-   **Advanced** → **Go to … (unsafe)** → **Allow**.
+   First run asks for permission: **Review permissions** → choose `ncs@rguktong.ac.in` →
+   **Allow**. (If Google shows **Advanced** → **Go to … (unsafe)**, that is normal for a new script — click through and **Allow**.)
    The *Execution log* prints the links to the new Sheet and the Drive folder
    `RGUKT Ongole Semester Registration/` (PDFs are filed under `PDFs/<Dept>/<Year>/`).
 7. *(Recommended)* Choose **selfTest** → **Run**. Open the `samplePdf` link from the log and check the
    letterhead, subject table, QR and the *Verified by Dean Office* block.
 8. **Deploy → New deployment** → gear next to *Select type* → **Web app**
-   - **Description:** `v1` · **Execute as:** **Me (dataongole@gmail.com)** · **Who has access:** **Anyone**
+   - **Description:** `v1` · **Execute as:** **Me (ncs@rguktong.ac.in)** · **Who has access:** **Anyone**
    - **Deploy** → copy the **Web app URL** (ends in `/exec`).
 
    "Anyone" only means the URL is reachable - every private request must carry a valid Google
@@ -135,7 +137,7 @@ Options, from least to most private:
 
    This hides the account from casual visitors, but not from a DNS lookup or from anyone who finds the repository.
 2. **Fully separate (recommended for an official portal):**
-   1. Create a GitHub (or GitLab) account with an institutional e-mail (e.g. `dataongole@gmail.com` or an `@rguktong.ac.in` address).
+   1. Create a GitHub (or GitLab) account with an institutional e-mail (an `@rguktong.ac.in` address).
    2. Move the code into a **private** repository there.
    3. Host the built `dist/` on **Cloudflare Pages**, **Netlify** or **Firebase Hosting** under that same account, with a custom domain.
       All three serve private repositories for free. GitHub Pages on a private repository needs a paid plan.
@@ -143,7 +145,7 @@ Options, from least to most private:
 
    Nothing then links the site to a personal account.
 
-The backend never shows a personal account: it runs as `dataongole@gmail.com`, and e-mails come from that account.
+The backend runs as `ncs@rguktong.ac.in`. Confirmation e-mails are sent from that official account, with the display name *RGUKT Ongole Semester Registration* and reply-to `ncs@rguktong.ac.in`.
 
 ## Everyday operations
 
@@ -154,10 +156,10 @@ The backend never shows a personal account: it runs as `dataongole@gmail.com`, a
   subjects listed in `RETIRED_SUBJECT_IDS`; your own rows are kept), then deploy a new version. Or just edit the cells by hand.
 - **Correct a student's form:** Dashboard → Registrations → ✎ → edit → *Save & regenerate PDF* (tick *E-mail* to resend).
   **Re-open** lets the student submit again; **Delete** removes the row (snapshot kept in *Audit*).
-- **E-mail limits:** Apps Script on a free Gmail account can send about **100 e-mails/day**.
-  Beyond that, confirmations are queued (status *Queued*) and a 15-minute trigger sends them as quota frees up,
-  usually the next day. Students can always download their PDF from **My registration** immediately.
-  For large batches, consider running the backend from a Google Workspace account (1,500/day).
+- **E-mail limits:** the app checks `MailApp.getRemainingDailyQuota()` before each send. A Google Workspace
+  account can typically send about **1,500 e-mails/day**. When the remaining quota is 0, confirmations are
+  queued (status *Queued*) and a 15-minute trigger sends them as quota frees up, usually the next day.
+  Students can always download their PDF from **My registration** immediately.
 - **Updating the backend code:** paste the new `Code.gs`, then **Deploy → Manage deployments → ✎ → Version: New version → Deploy**
   (keeps the same URL).
 

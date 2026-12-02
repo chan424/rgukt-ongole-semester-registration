@@ -7,7 +7,7 @@ Students sign in with their `@rguktong.ac.in` Google account, the app reads thei
 (`o21` → E4, `o22` → E3, `o23` → E2), they pick their department, tick their subjects, accept the
 declaration and receive the official registration form as a PDF - letterhead, subject table, total
 credits, QR verification and a **Verified by Dean Office** block - by e-mail. Every registration is a row
-in a Google Sheet owned by `dataongole@gmail.com`; PDFs are filed in Drive by department and year.
+in a Google Sheet owned by the official university account `ncs@rguktong.ac.in`; PDFs are filed in Drive by department and year.
 
 | Who | Can |
 |---|---|
@@ -17,12 +17,12 @@ in a Google Sheet owned by `dataongole@gmail.com`; PDFs are filed in Drive by de
 | Anyone else | Politely refused; anyone can verify a printed form at `/#/verify` |
 
 Until the owner completes **[SETUP.md](SETUP.md)** the site runs in a clearly labelled **preview mode**
-(sample students and a sample dashboard; nothing is saved or sent).
+(sample students and a sample dashboard; nothing is saved or sent). The current move of the Google parts onto the official Workspace account is in [docs/MIGRATE-TO-NCS.md](docs/MIGRATE-TO-NCS.md).
 
 ## Architecture
 
 ```
-GitHub Pages (React 18 + Vite + TS, hash routes)        Google Apps Script web app (runs as dataongole@gmail.com)
+GitHub Pages (React 18 + Vite + TS, hash routes)        Google Apps Script web app (runs as ncs@rguktong.ac.in)
   Google Identity Services button (hd=rguktong.ac.in)  →  verifies ID token (aud, iss, exp, email_verified, hd)
   sends the ID token with every request (text/plain)   →  roles, validation, LockService, rate limits
                                                          →  Sheet: Registrations · Curriculum · Settings · Audit · Roster
