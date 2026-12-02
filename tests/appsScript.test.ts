@@ -102,7 +102,7 @@ function makeEnv() {
     return t;
   };
   const post = (body: any) => ctx.doPost({ postData: { contents: JSON.stringify(body) } });
-  return { ctx, props, sheets, sent, files, login, post };
+  return { ctx, props, sheets, sent, files, cache, login, post };
 }
 
 const cur = JSON.parse(readFileSync(new URL('../src/data/curriculum.json', import.meta.url), 'utf8'));
@@ -125,11 +125,25 @@ describe('Apps Script backend (Code.gs)', () => {
 
   it('public config works without a token; private actions need a valid Google token', () => {
     expect(env.post({ action: 'config' }).data.curriculum.E2.CSE.length).toBe(8);
+    expect(env.post({ action: 'config' }).data.features).toEqual({ crossYearSubjects: true });
     expect(env.post({ action: 'me' })).toMatchObject({ ok: false, code: 'AUTH' });
     expect(env.post({ action: 'me', idToken: 'forged' })).toMatchObject({ ok: false, code: 'AUTH' });
     expect(env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in', { aud: 'other-app' }) })).toMatchObject({ ok: false, code: 'AUTH' });
     expect(env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in', { hd: undefined }) })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
     expect(env.post({ action: 'me', idToken: env.login('o224417@rguktong.ac.in', { email_verified: 'false' }) })).toMatchObject({ ok: false, code: 'AUTH' });
+  });
+
+  it('ignores an unversioned config cache written by an older deployment and still advertises features', () => {
+    env.cache.set('config', JSON.stringify({ term: { termKey: 'STALE' }, settings: {}, curriculum: {} }));
+    env.cache.set('curriculum', JSON.stringify({}));
+    const cfg = env.post({ action: 'config' }).data;
+    expect(cfg.features).toEqual({ crossYearSubjects: true });
+    expect(cfg.term.termKey).toBe('2026-27-S2');
+    expect(cfg.curriculum.E2.CSE.length).toBe(8);
+    expect(env.cache.has('config')).toBe(true); // leftover from the old deployment, unused
+    expect(env.cache.has('config:v3')).toBe(true);
+    const ping = env.ctx.doGet({});
+    expect(ping).toMatchObject({ ok: true, service: 'rgukt-ongole-semester-registration', term: '2026-27-S2', features: { crossYearSubjects: true } });
   });
 
   it('registers a student once, writes the sheet row, stores the PDF and e-mails it', () => {

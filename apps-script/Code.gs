@@ -3158,6 +3158,11 @@ var APP = {
   MAX_BODY: 2500000, // bytes; the roster upload is the largest legitimate request
   CONFIG_PER_MIN: 900, // unauthenticated, across all visitors (Apps Script cannot see client IPs)
 };
+// Script cache is shared by every deployment of this project. Version these keys so an older
+// deployed Code.gs cannot serve a stale config (without features) to a newer one. Auth (tok:)
+// and rate-limit (rl:) keys stay unversioned so sessions remain compatible.
+var CACHE_CONFIG = 'config:v3';
+var CACHE_CURRICULUM = 'curriculum:v3';
 var ACTIONS = { me: 1, register: 1, myPdf: 1, resendMine: 1, adminData: 1, adminPdf: 1, adminZip: 1, adminUpdate: 1, adminDelete: 1,
   adminReopen: 1, adminResend: 1, adminSettings: 1, adminRoster: 1, adminAudit: 1 };
 var GENERIC_UNAVAILABLE = 'The registration service is not available right now. Please try again later.';
@@ -3178,7 +3183,8 @@ function cell_(v) { return Core.cellSafe(v); }
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.action === 'verify') return json_(safe_(function () { return verify_(p); }));
-  return json_({ ok: true, service: 'rgukt-ongole-semester-registration', term: Core.ACADEMIC.termKey, time: new Date().toISOString() });
+  // Not cached: used to tell a new deployment from an old one even when 'config' cache is stale.
+  return json_({ ok: true, service: 'rgukt-ongole-semester-registration', term: Core.ACADEMIC.termKey, time: new Date().toISOString(), features: { crossYearSubjects: true } });
 }
 
 function doPost(e) {
@@ -3323,7 +3329,7 @@ function identity_(email) {
 }
 
 function curriculum_() {
-  var c = CacheService.getScriptCache(), hit = c.get('curriculum');
+  var c = CacheService.getScriptCache(), hit = c.get(CACHE_CURRICULUM);
   if (hit) return JSON.parse(hit);
   var out = {};
   rowsOf_(APP.CUR_SHEET).forEach(function (r) {
@@ -3336,7 +3342,7 @@ function curriculum_() {
     ((out[y] = out[y] || {})[d] = out[y][d] || []).push(s);
   });
   if (!Object.keys(out).length) out = Core.CURRICULUM;
-  c.put('curriculum', JSON.stringify(out), 300);
+  c.put(CACHE_CURRICULUM, JSON.stringify(out), 300);
   return out;
 }
 
@@ -3357,13 +3363,17 @@ function settings_() {
 
 // ---------------------------------- Public -----------------------------------------
 function config_() {
-  var c = CacheService.getScriptCache(), hit = c.get('config');
+  var c = CacheService.getScriptCache(), hit = c.get(CACHE_CONFIG);
   if (hit) return JSON.parse(hit);
   var out = { term: Core.ACADEMIC, settings: settings_(), curriculum: curriculum_(), features: { crossYearSubjects: true } };
-  try { c.put('config', JSON.stringify(out), 60); } catch (e) { }
+  try { c.put(CACHE_CONFIG, JSON.stringify(out), 60); } catch (e) { }
   return out;
 }
-function clearConfigCache_() { var c = CacheService.getScriptCache(); c.remove('config'); c.remove('curriculum'); }
+function clearConfigCache_() {
+  var c = CacheService.getScriptCache();
+  c.remove(CACHE_CONFIG); c.remove(CACHE_CURRICULUM);
+  c.remove('config'); c.remove('curriculum'); // legacy keys written by older deployments
+}
 
 function verify_(p) {
   var id = String(p.regId || p.id || '').slice(0, 64), code = String(p.code || p.c || '').toUpperCase().slice(0, 16);
