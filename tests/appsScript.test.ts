@@ -119,8 +119,11 @@ describe('Apps Script backend (Code.gs)', () => {
     expect(env.props.VERIFY_SECRET.length).toBeGreaterThan(30);
     expect(env.sheets.get('Registrations')![0].slice(0, 12)).toEqual(['Registration ID', 'Timestamp', 'Email', 'Student ID', 'Name', 'Mobile', 'Year', 'Department', 'Semester', 'Subject Codes', 'Total Credits', 'Status']);
     const eee = env.sheets.get('Curriculum')!.filter((r) => r[0] === 'E3' && r[1] === 'EEE');
-    expect(eee.find((r) => r[2] === 'E3-EEE-02')![3]).toBe('23EEXX46');
-    expect(eee.find((r) => r[2] === 'E3-EEE-03')).toBeUndefined();
+    expect(eee.find((r) => r[2] === 'E3-EEE-02')![3]).toBe('23EE3205');
+    const joy = eee.find((r) => r[2] === 'E3-EEE-03')!;
+    expect(joy[3]).toBe('NPTEL');
+    expect(joy[4]).toMatch(/Joy of Computing/);
+    expect(String(joy[10])).not.toMatch(/false/i);
   });
 
   it('public config works without a token; private actions need a valid Google token', () => {
@@ -323,13 +326,14 @@ describe('Apps Script backend (Code.gs)', () => {
     expect((env.sent[1].body + env.sent[1].htmlBody)).not.toMatch(/please do not reply/i);
   });
 
-  it('syncCurriculum() copies subject changes into an already-seeded sheet and deactivates retired rows', () => {
+  it('syncCurriculum() copies subject changes into an already-seeded sheet and leaves Joy of Computing active', () => {
     const rows = env.sheets.get('Curriculum')!;
-    // the sheet as it was seeded before the Dec 2026 EEE E3 change
+    // a stale sheet still holding the earlier Measurement / retired-Joy state
     const r2 = rows.find((x) => x[2] === 'E3-EEE-02')!;
-    r2[3] = '23EE3205'; r2[4] = 'Elective-2: Non Conventional energy Sources';
+    r2[3] = '23EEXX46'; r2[4] = 'Elective-2: Measurement and Instrumentation';
     rows.find((x) => x[2] === 'E3-EEE-04')![4] = 'Open Elective-2: Smart Grid/ Introduction to Industry 4.0 and Industrial Internet of Things';
-    rows.splice(rows.indexOf(r2) + 1, 0, ['E3', 'EEE', 'E3-EEE-03', 'NPTEL', 'Open Elective-1:The Joy of Computing using Python', 3, 'theory', 'EEE', true, true, true]);
+    const r3 = rows.find((x) => x[2] === 'E3-EEE-03')!;
+    r3[10] = true; // already on (or reactivated); sync must not switch it off
     rows.find((x) => x[2] === 'E3-CSE-01')![10] = false; // a hand-deactivated row stays deactivated
     rows.push(['E3', 'EEE', 'MY-EXTRA-1', '23EE9999', 'Hand-added row', 0, 'theory', 'EEE', false, false, true]);
     env.ctx.clearConfigCache_();
@@ -337,18 +341,18 @@ describe('Apps Script backend (Code.gs)', () => {
     const out = env.ctx.syncCurriculum();
     expect(out.updated.length).toBe(2);
     expect(out.added).toEqual([]);
-    expect(out.deactivated.length).toBe(1);
+    expect(out.deactivated).toEqual([]);
     const eee = env.post({ action: 'config' }).data.curriculum.E3.EEE;
-    expect(eee.find((s: any) => s.id === 'E3-EEE-02')).toMatchObject({ code: '23EEXX46', name: 'Elective-2: Measurement and Instrumentation', credits: 3 });
+    expect(eee.find((s: any) => s.id === 'E3-EEE-02')).toMatchObject({ code: '23EE3205', name: 'Elective-2: Non Conventional Energy Sources', credits: 3 });
     expect(eee.find((s: any) => s.id === 'E3-EEE-04').name).toBe('Open Elective: Smart Grid');
-    expect(eee.find((s: any) => s.id === 'E3-EEE-03')).toBeUndefined();
+    expect(eee.find((s: any) => s.id === 'E3-EEE-03')).toMatchObject({ code: 'NPTEL', name: 'Open Elective-1:The Joy of Computing using Python', credits: 3 });
     expect(eee.find((s: any) => s.id === 'MY-EXTRA-1')).toBeTruthy();
     expect(rows.find((x) => x[2] === 'E3-CSE-01')![10]).toBe(false);
+    expect(rows.find((x) => x[2] === 'E3-EEE-03')![10]).toBe(true);
     const again = env.ctx.syncCurriculum();
     expect([again.updated, again.added, again.deactivated]).toEqual([[], [], []]);
-    // a student can't submit the retired subject
-    const bad = env.post({ action: 'register', idToken: env.login('o224499@rguktong.ac.in'), registration: { ...form, dept: 'EEE', subjectIds: ['E3-EEE-03'] } });
-    expect(bad.ok).toBe(false);
+    const ok = env.post({ action: 'register', idToken: env.login('o224499@rguktong.ac.in'), registration: { ...form, dept: 'EEE', subjectIds: ['E3-EEE-03'] } });
+    expect(ok.ok).toBe(true);
   });
 
   it('a Roster Year override lets a detained o21 student register for E3 subjects', () => {

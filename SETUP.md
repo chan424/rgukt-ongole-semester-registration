@@ -152,9 +152,9 @@ The backend runs as `ncs@rguktong.ac.in`. Confirmation e-mails are sent from tha
 
 - **Change subjects** without touching code: edit the *Curriculum* tab of the Sheet
   (set *Active* to `FALSE` to hide a row, add rows with a new unique *Subject ID*). Changes show within 5 minutes.
-- **Subject changes made in code** (`src/data/curriculum.json`, e.g. the Dec 2026 EEE E3 update): paste the new `Code.gs`,
+- **Subject changes made in code** (`src/data/curriculum.json`): paste the new `Code.gs`,
   run **syncCurriculum** once (it updates the matching *Curriculum* rows, adds missing ones and sets *Active* = `FALSE` for
-  subjects listed in `RETIRED_SUBJECT_IDS`; your own rows are kept), then deploy a new version. Or just edit the cells by hand.
+  any IDs listed in `RETIRED_SUBJECT_IDS` — currently none; your own extra rows and *Active* flags are kept), then deploy a new version. Or just edit the cells by hand.
 - **Correct a student's form:** Dashboard → Registrations → ✎ → edit → *Save & regenerate PDF* (tick *E-mail* to resend).
   **Re-open** lets the student submit again; **Delete** removes the row (snapshot kept in *Audit*).
 - **E-mail limits:** the app checks `MailApp.getRemainingDailyQuota()` before each send. A Google Workspace

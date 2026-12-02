@@ -127,10 +127,9 @@ for y, depts in cur.items():
 
 # Department-requested changes (Dec 2026) that are not in the source workbooks yet.
 OVERRIDES = {
-    'E3-EEE-02': {'code': '23EEXX46', 'name': 'Elective-2: Measurement and Instrumentation'},  # was Non Conventional Energy Sources (23EE3205)
     'E3-EEE-04': {'name': 'Open Elective: Smart Grid'},  # Industry 4.0 / IIoT option dropped
 }
-REMOVED = {'E3-EEE-03'}  # Open Elective-1: The Joy of Computing using Python (keep in sync with RETIRED_SUBJECT_IDS in server.js)
+REMOVED = set()  # E3-EEE-03 Joy of Computing was reactivated (Dec 2026). Keep in sync with RETIRED_SUBJECT_IDS in server.js.
 for y, depts in cur.items():
     for d, items in depts.items():
         for it in items:
