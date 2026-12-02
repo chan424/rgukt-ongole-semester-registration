@@ -248,8 +248,47 @@ describe('Apps Script backend (Code.gs)', () => {
     expect(upd.data.registration).toMatchObject({ name: 'CORRECTED NAME', totalCredits: 9 });
     expect(env.sheets.get('Audit')!.length).toBe(2);
     env.post({ action: 'adminReopen', idToken: sup, regId: ece.regId, reason: 'branch change' });
+    const afterOpen = env.post({ action: 'me', idToken: env.login('o221111@rguktong.ac.in') }).data;
+    expect(afterOpen.registration).toBeFalsy();
+    expect(afterOpen.priorRegistration).toMatchObject({ regId: ece.regId, status: 'Re-opened', dept: 'ECE' });
     const again = env.post({ action: 'register', idToken: env.login('o221111@rguktong.ac.in'), registration: { ...form, dept: 'ECE', subjectIds: cur.E3.ECE.map((s: any) => s.id) } });
     expect(again.ok).toBe(true);
+    expect(again.data.registration.regId).not.toBe(ece.regId);
+    const afterNew = env.post({ action: 'me', idToken: env.login('o221111@rguktong.ac.in') }).data;
+    expect(afterNew.registration.regId).toBe(again.data.registration.regId);
+    expect(afterNew.priorRegistration).toBeFalsy();
+  });
+
+  it('returns a re-opened EEE registration as priorRegistration so the form can prefill and drop 23EEXX46', () => {
+    const first = env.post({
+      action: 'register',
+      idToken: env.login('o210888@rguktong.ac.in'),
+      registration: { ...form, dept: 'EEE', subjectIds: ['E3-EEE-01', 'E3-EEE-05', 'E3-EEE-06'] },
+    });
+    expect(first.ok).toBe(true);
+    const row = env.sheets.get('Registrations')!.find((r) => r[0] === first.data.registration.regId)!;
+    const subjects = [
+      { code: '23EE3204', name: 'Elective-1: Power System Operation & Control', credits: 3 },
+      { code: '23EEXX46', name: 'Elective-2: Measurement and Instrumentation', credits: 3 },
+      { code: '23EG3283', name: 'English Language Communication skills lab-3', credits: 1.5 },
+    ];
+    row[9] = subjects.map((s) => s.code).join(', ');
+    row[13] = JSON.stringify(subjects);
+    env.post({ action: 'adminReopen', idToken: env.login('director@rguktong.ac.in'), regId: first.data.registration.regId, reason: 'EEE curriculum update' });
+    const me = env.post({ action: 'me', idToken: env.login('o210888@rguktong.ac.in') }).data;
+    expect(me.registration).toBeFalsy();
+    expect(me.priorRegistration).toMatchObject({ regId: first.data.registration.regId, status: 'Re-opened', dept: 'EEE' });
+    expect(me.priorRegistration.subjects.map((s: any) => s.code)).toEqual(['23EE3204', '23EEXX46', '23EG3283']);
+    const resub = env.post({
+      action: 'register',
+      idToken: env.login('o210888@rguktong.ac.in'),
+      registration: { ...form, dept: 'EEE', name: me.priorRegistration.name, mobile: me.priorRegistration.mobile, subjectIds: ['E3-EEE-01', 'E3-EEE-05', 'E3-EEE-06'] },
+    });
+    expect(resub.ok).toBe(true);
+    expect(resub.data.registration.regId).not.toBe(first.data.registration.regId);
+    expect(resub.data.registration.subjects.map((s: any) => s.code)).toEqual(['23EE3204', '23EG3283', '23EE3292']);
+    expect(resub.data.registration.subjects.map((s: any) => s.code)).not.toContain('23EEXX46');
+    expect(env.sheets.get('Registrations')!.filter((r) => String(r[2]).toLowerCase() === 'o210888@rguktong.ac.in').map((r) => r[11])).toEqual(['Re-opened', 'Registered']);
   });
 
   it('verify endpoint needs the matching code and the window can be closed', () => {

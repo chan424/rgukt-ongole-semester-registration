@@ -14,6 +14,7 @@ import {
   groupSubjectsByYear,
   isYearScopedAutoTick,
   normalizeMobile,
+  subjectIdsMatchingPrior,
   normalizeName,
   subjectsByYearForDept,
   subjectsFor,
@@ -110,21 +111,23 @@ function RegistrationFlow() {
   const cur = config.curriculum;
   const crossYear = !!config.features?.crossYearSubjects;
   const depts = crossYear ? departmentsOffering(cur) : departmentsFor(cur, id.yearCode);
+  const prior = me!.priorRegistration || null;
   const draftKey = `semreg-draft-${id.id}`;
   const draft = useMemo(() => {
     try { return JSON.parse(sessionStorage.getItem(draftKey) || '{}'); } catch { return {}; }
   }, [draftKey]);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
-  const [dept, setDept] = useState<string>(draft.dept || '');
-  const [name, setName] = useState<string>(draft.name || '');
-  const [mobile, setMobile] = useState<string>(draft.mobile || '');
+  const [dept, setDept] = useState<string>(draft.dept || prior?.dept || '');
+  const [name, setName] = useState<string>(draft.name || prior?.name || '');
+  const [mobile, setMobile] = useState<string>(draft.mobile || prior?.mobile || '');
   const [picked, setPicked] = useState<string[]>(() => {
     const raw: string[] = Array.isArray(draft.picked) ? draft.picked : [];
-    if (!crossYear) return raw;
-    const own = subjectsFor(cur, id.yearCode, draft.dept || '').map((s) => s.id);
-    // A leftover draft from the old form (every own-year subject pre-ticked) would look like the old screen.
-    return isYearScopedAutoTick(raw, own) ? [] : raw;
+    const fromPrior = prior ? subjectIdsMatchingPrior(prior.subjects, cur, prior.dept || '') : [];
+    const own = subjectsFor(cur, id.yearCode, draft.dept || prior?.dept || '').map((s) => s.id);
+    if (crossYear && raw.length && isYearScopedAutoTick(raw, own)) return fromPrior;
+    if (raw.length) return raw;
+    return fromPrior;
   });
   const [declared, setDeclared] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -139,16 +142,24 @@ function RegistrationFlow() {
   }, [draftKey, dept, name, mobile, picked]);
 
   // If config arrives (or is refreshed) after the old auto-tick ran, drop that pre-ticked own-year set.
+  // Do not clear a genuine prefill from a re-opened registration, even if it happens to be the full own-year list.
   useEffect(() => {
     if (!crossYear || !dept) return;
     const own = subjectsFor(cur, id.yearCode, dept).map((s) => s.id);
-    setPicked((p) => (isYearScopedAutoTick(p, own) ? [] : p));
-  }, [crossYear, dept, cur, id.yearCode]);
+    const fromPrior = prior && dept === prior.dept ? subjectIdsMatchingPrior(prior.subjects, cur, dept) : [];
+    setPicked((p) => {
+      if (!isYearScopedAutoTick(p, own)) return p;
+      const same = p.length === fromPrior.length && fromPrior.every((id) => p.includes(id));
+      return same ? p : [];
+    });
+  }, [crossYear, dept, cur, id.yearCode, prior]);
 
   const chooseDept = (d: string) => {
     setDept(d);
     // Old backend: tick the student's year list. New backend: start with nothing ticked.
-    setPicked(crossYear ? [] : subjectsFor(cur, id.yearCode, d).map((s) => s.id));
+    setPicked(crossYear
+      ? (prior && d === prior.dept ? subjectIdsMatchingPrior(prior.subjects, cur, d) : [])
+      : subjectsFor(cur, id.yearCode, d).map((s) => s.id));
   };
   const v = validateRegistration({ dept, name, mobile, subjectIds: picked, declaration: declared }, id, cur, { anyYearOfDept: crossYear });
   const err = { ...v.errors, ...serverErr };
@@ -275,7 +286,9 @@ function RegistrationFlow() {
               <div>
                 <h2>Your subjects</h2>
                 <p className="sub" style={{ margin: 0 }}>{crossYear
-                  ? `${deptByCode(dept)?.short} · ${ACADEMIC.semesterLabel}. Tick every subject you are registering for, from any year. Nothing is pre-selected.`
+                  ? (prior
+                    ? `${deptByCode(dept)?.short} · ${ACADEMIC.semesterLabel}. Your earlier form was re-opened so you can update your subjects. Previous choices are ticked where they still appear on the list.`
+                    : `${deptByCode(dept)?.short} · ${ACADEMIC.semesterLabel}. Tick every subject you are registering for, from any year. Nothing is pre-selected.`)
                   : `${deptByCode(dept)?.short} · ${id.yearLabel} · ${ACADEMIC.semesterLabel}. Tick every subject you are registering for.`}</p>
               </div>
               <div className="credit-meter" aria-live="polite">

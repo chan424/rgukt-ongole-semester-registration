@@ -28,6 +28,8 @@ export interface Me {
   settings: Settings;
   identity?: StudentIdentity;
   registration?: RegistrationRecord | null;
+  /** Most recent Re-opened registration for this term, when there is no active one. Used to prefill the form. */
+  priorRegistration?: RegistrationRecord | null;
   reason?: string;
 }
 export interface RosterRow {

@@ -139,7 +139,11 @@ export const demoApi: Api = {
     if (role.role !== 'student') return base;
     const g = active(email);
     if (g) await ensureCodes([g]);
-    return { ...base, identity: applyRosterOverride(parseStudentEmail(email, curriculum), load().roster, curriculum), registration: g };
+    const prior = !g ? (load().regs
+      .filter((x) => x.email === email && x.termKey === ACADEMIC.termKey && x.status === 'Re-opened')
+      .sort((a, b) => Date.parse(b.updatedAt || b.createdAt || '') - Date.parse(a.updatedAt || a.createdAt || ''))[0] || null) : null;
+    if (prior) await ensureCodes([prior]);
+    return { ...base, identity: applyRosterOverride(parseStudentEmail(email, curriculum), load().roster, curriculum), registration: g, priorRegistration: prior };
   },
   async register(s, input) {
     await wait(1600);
