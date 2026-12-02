@@ -180,6 +180,25 @@ describe('Apps Script backend (Code.gs)', () => {
     expect(e1).toMatchObject({ ok: false, code: 'INVALID' });
   });
 
+  it('lets an o20 student sign in and register, defaulting to E4, and honours a Roster year', () => {
+    const email = 'o201111@rguktong.ac.in';
+    const me = env.post({ action: 'me', idToken: env.login(email) }).data;
+    expect(me.identity).toMatchObject({ id: 'O201111', yearCode: 'E4', eligible: true, batchLabel: 'O20' });
+    expect(me.identity.yearOverridden).toBeUndefined();
+    const r = env.post({ action: 'register', idToken: env.login(email), registration: { ...form, subjectIds: [cur.E2.CSE[0].id, cur.E4.CSE[0].id] } });
+    expect(r.ok).toBe(true);
+    expect(r.data.registration).toMatchObject({ studentId: 'O201111', year: 'E4', dept: 'CSE' });
+    expect(r.data.registration.regId).toMatch(/-CSE-E4-/);
+    expect(r.data.registration.subjects.map((s: any) => s.year)).toEqual(['E2', 'E4']);
+    env.sheets.get('Roster')!.push(['O202222', '', 'E3', '']);
+    const over = env.post({ action: 'me', idToken: env.login('o202222@rguktong.ac.in') }).data;
+    expect(over.identity).toMatchObject({ id: 'O202222', yearCode: 'E3', yearOverridden: true, eligible: true });
+    const r2 = env.post({ action: 'register', idToken: env.login('o202222@rguktong.ac.in'), registration: form });
+    expect(r2.ok).toBe(true);
+    expect(r2.data.registration).toMatchObject({ year: 'E3', studentId: 'O202222' });
+    expect(r2.data.registration.regId).toMatch(/-CSE-E3-/);
+  });
+
   it('scopes HoD dashboards to their department; super admin sees all and can edit/re-open', () => {
     env.post({ action: 'register', idToken: env.login('o224417@rguktong.ac.in'), registration: form });
     env.post({ action: 'register', idToken: env.login('o221111@rguktong.ac.in'), registration: { ...form, dept: 'ECE', subjectIds: cur.E3.ECE.map((s: any) => s.id) } });

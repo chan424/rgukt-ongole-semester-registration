@@ -8,6 +8,8 @@ import qrcode from 'qrcode-generator';
 // ---------------------------------------------------------------------------------------------
 // Academic calendar. Roll over each year by changing ONLY this constant (and the curriculum).
 // engineeringYear = (startYear % 100) - batch - 1   =>  AY 2026-27: o21 -> E4, o22 -> E3, o23 -> E2
+// o20 is past E4 (year 5). Detained / backlog students in that batch stay eligible and default to E4
+// (a Roster Year of E2/E3/E4 still overrides). o24 is E1 and remains out of this registration.
 // ---------------------------------------------------------------------------------------------
 export const ACADEMIC = {
   startYear: 2026,
@@ -151,7 +153,13 @@ export function parseStudentEmail(rawEmail: string, curriculum?: Curriculum): St
     yearLabel: yearCode ? YEAR_LABEL[yearCode] : yearNum < 1 ? 'Pre-University Course (PUC)' : 'Graduated batch',
   };
   const published = curriculum ? Object.keys(curriculum) : ['E2', 'E3', 'E4'];
-  if (!yearCode) {
+  if (!yearCode && yearNum > 4 && batch === 20 && published.includes('E4')) {
+    // 2020 intake: the formula is past E4, but these students may still have backlog / detainment subjects.
+    out.yearCode = 'E4';
+    out.yearNum = 4;
+    out.yearLabel = YEAR_LABEL.E4;
+    out.eligible = true;
+  } else if (!yearCode) {
     out.reason =
       yearNum < 1
         ? `Batch ${out.batchLabel} is in PUC during ${ACADEMIC.ayLabel}. Engineering semester registration opens from E2.`

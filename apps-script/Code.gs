@@ -1873,7 +1873,12 @@ var Core = (() => {
       yearLabel: yearCode ? YEAR_LABEL[yearCode] : yearNum < 1 ? "Pre-University Course (PUC)" : "Graduated batch"
     };
     const published = curriculum ? Object.keys(curriculum) : ["E2", "E3", "E4"];
-    if (!yearCode) {
+    if (!yearCode && yearNum > 4 && batch === 20 && published.includes("E4")) {
+      out.yearCode = "E4";
+      out.yearNum = 4;
+      out.yearLabel = YEAR_LABEL.E4;
+      out.eligible = true;
+    } else if (!yearCode) {
       out.reason = yearNum < 1 ? `Batch ${out.batchLabel} is in PUC during ${ACADEMIC.ayLabel}. Engineering semester registration opens from E2.` : `Batch ${out.batchLabel} has completed the B.Tech programme.`;
     } else if (!published.includes(yearCode)) {
       out.reason = `Subjects for ${YEAR_LABEL[yearCode]} are not part of this registration (${ACADEMIC.semesterLabel}, ${ACADEMIC.ayLabel}).`;

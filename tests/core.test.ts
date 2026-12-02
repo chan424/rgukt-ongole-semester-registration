@@ -20,12 +20,29 @@ describe('year detection', () => {
     expect(engineeringYear(23, 2027)).toBe(3);
     expect(engineeringYear(21, 2025)).toBe(3);
   });
-  it('flags o24 / o25 / o20 as not eligible', () => {
+  it('flags o24 / o25 / earlier graduated batches as not eligible', () => {
     const e1 = parseStudentEmail('o241205@rguktong.ac.in', cur);
     expect(e1.yearCode).toBe('E1');
     expect(e1.eligible).toBe(false);
     expect(parseStudentEmail('o251205@rguktong.ac.in', cur)).toMatchObject({ yearCode: null, eligible: false });
-    expect(parseStudentEmail('o201205@rguktong.ac.in', cur).eligible).toBe(false);
+    const o19 = parseStudentEmail('o191205@rguktong.ac.in', cur);
+    expect(o19.eligible).toBe(false);
+    expect(o19.yearCode).toBe(null);
+    expect(o19.reason).toMatch(/completed the B\.Tech programme/);
+  });
+  it('lets the 2020 (o20) batch register, defaulting to E4 so their year section opens first', () => {
+    const who = parseStudentEmail('o201205@rguktong.ac.in', cur);
+    expect(who).toMatchObject({ ok: true, id: 'O201205', batch: 20, batchLabel: 'O20', yearCode: 'E4', yearNum: 4, yearLabel: '4th Year (E4)', eligible: true, campus: 'Ongole' });
+    expect(who.yearOverridden).toBeUndefined();
+    expect(parseStudentEmail('s201205@rguktong.ac.in', cur)).toMatchObject({ yearCode: 'E4', eligible: true, campus: 'Srikakulam', batchLabel: 'S20' });
+    const asE3 = applyRosterOverride(who, [{ studentId: 'O201205', year: 'E3' }], cur);
+    expect(asE3).toMatchObject({ yearCode: 'E3', yearNum: 3, eligible: true, yearOverridden: true });
+    const v = validateRegistration(
+      { dept: 'CSE', name: 'SAMPLE STUDENT', mobile: '9876543210', subjectIds: [subjectsFor(cur, 'E2', 'CSE')[0].id, subjectsFor(cur, 'E4', 'CSE')[0].id], declaration: true },
+      who, cur, { anyYearOfDept: true },
+    );
+    expect(v.ok).toBe(true);
+    expect(v.value!.subjects.map((s) => s.year)).toEqual(['E2', 'E4']);
   });
   it('accepts s/n/r prefixes and rejects non-students', () => {
     expect(parseStudentEmail('s221234@rguktong.ac.in', cur).campus).toBe('Srikakulam');
