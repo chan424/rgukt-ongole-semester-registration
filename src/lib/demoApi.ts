@@ -4,6 +4,7 @@ import {
   canSeeDept,
   codeFromBytes,
   formatRegId,
+  allSubjectsForDept,
   applyRosterOverride,
   parseStudentEmail,
   regSeq,
@@ -118,7 +119,7 @@ export const demoApi: Api = {
   mode: 'preview',
   async config() {
     await wait(120);
-    return { term: ACADEMIC, settings: withOpen(load().settings), curriculum };
+    return { term: ACADEMIC, settings: withOpen(load().settings), curriculum, features: { crossYearSubjects: true } };
   },
   async verify(regId, code) {
     await wait();
@@ -146,7 +147,7 @@ export const demoApi: Api = {
     const email = emailOf(s);
     if (!withOpen(load().settings).isOpenNow) throw new ApiError('CLOSED', 'Registration is closed right now. Please contact the Dean office.');
     const who = applyRosterOverride(parseStudentEmail(email, curriculum), load().roster, curriculum);
-    const v = validateRegistration(input, who, curriculum);
+    const v = validateRegistration(input, who, curriculum, { anyYearOfDept: true });
     if (!v.ok || !v.value) throw new ApiError('INVALID', 'Please correct the highlighted fields.', v.errors);
     const dup = active(email);
     if (dup) throw new ApiError('DUPLICATE', `You have already registered for ${ACADEMIC.semesterLabel} (${dup.regId}).`);
@@ -163,7 +164,7 @@ export const demoApi: Api = {
       mobile: v.value.mobile,
       year: who.yearCode!,
       dept: v.value.dept,
-      subjects: v.value.subjects.map((x) => ({ code: x.code, name: x.name, credits: x.credits })),
+      subjects: v.value.subjects.map((x) => ({ code: x.code, name: x.name, credits: x.credits, year: x.year })),
       totalCredits: v.value.totalCredits,
       status: 'Registered',
       verifyCode: '',
@@ -216,13 +217,13 @@ export const demoApi: Api = {
     const g = find(regId);
     const who = applyRosterOverride(parseStudentEmail(g.email, curriculum), load().roster, curriculum);
     const dept = patch.dept || g.dept;
-    const ids = patch.subjectIds || subjectsFor(curriculum, g.year, dept).filter((x) => g.subjects.some((y) => y.code === x.code && y.name === x.name)).map((x) => x.id);
-    const v = validateRegistration({ dept, name: patch.name ?? g.name, mobile: patch.mobile ?? g.mobile, subjectIds: ids, declaration: true }, who, curriculum);
+    const ids = patch.subjectIds || allSubjectsForDept(curriculum, dept).filter((x) => g.subjects.some((y) => y.code === x.code && y.name === x.name)).map((x) => x.id);
+    const v = validateRegistration({ dept, name: patch.name ?? g.name, mobile: patch.mobile ?? g.mobile, subjectIds: ids, declaration: true }, who, curriculum, { anyYearOfDept: true });
     if (!v.ok || !v.value) throw new ApiError('INVALID', Object.values(v.errors).join(' '), v.errors);
     const before = { name: g.name, mobile: g.mobile, dept: g.dept, subjects: g.subjects.map((x) => x.code) };
     Object.assign(g, {
       name: v.value.name, mobile: v.value.mobile, dept: v.value.dept,
-      subjects: v.value.subjects.map((x) => ({ code: x.code, name: x.name, credits: x.credits })),
+      subjects: v.value.subjects.map((x) => ({ code: x.code, name: x.name, credits: x.credits, year: x.year })),
       totalCredits: v.value.totalCredits, updatedAt: new Date().toISOString(), updatedBy: role.email,
     });
     g.verifyCode = await sign(g);

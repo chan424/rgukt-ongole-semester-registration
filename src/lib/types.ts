@@ -52,10 +52,15 @@ export interface AuditEntry {
   regId: string;
   details: string;
 }
+export interface ConfigFeatures {
+  /** When true, students may tick any active subject of their department, from E2, E3 or E4. */
+  crossYearSubjects?: boolean;
+}
 export interface ConfigData {
   term: typeof ACADEMIC;
   settings: Settings;
   curriculum: Curriculum;
+  features?: ConfigFeatures;
 }
 export interface PdfResult {
   fileName: string;

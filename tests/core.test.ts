@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import curriculumJson from '../src/data/curriculum.json';
 import {
   ACADEMIC, DEPARTMENTS, applyRosterOverride, codeFromBytes, departmentsFor, engineeringYear, normalizeMobile, normalizeName, parseStudentEmail,
-  roleFor, subjectsFor, sumCredits, validateRegistration, type Curriculum,
+  allSubjectsForDept, departmentsOffering, groupSubjectsByYear, roleFor, subjectYearOf,
+  subjectsByYearForDept, subjectsFor, sumCredits, validateRegistration, type Curriculum,
 } from '../src/shared/core';
 import { registrationHtml } from '../src/shared/pdf';
 
@@ -144,6 +145,63 @@ describe('validation', () => {
   });
 });
 
+
+describe('cross-year subjects', () => {
+  const st = parseStudentEmail('o224417@rguktong.ac.in', cur); // E3
+  it('lists every department that offers subjects in E2–E4, including AIML', () => {
+    const depts = departmentsOffering(cur);
+    expect(depts).toEqual(expect.arrayContaining(['CSE', 'AIML', 'ECE', 'EEE', 'CIVIL', 'MECH']));
+    expect(departmentsFor(cur, 'E3')).not.toContain('AIML');
+  });
+  it('groups a department’s subjects under E2, E3 and E4', () => {
+    const groups = subjectsByYearForDept(cur, 'CSE');
+    expect(groups.map((g) => g.year)).toEqual(['E2', 'E3', 'E4']);
+    expect(groups.every((g) => g.subjects.length > 0 && g.subjects.every((s) => s.id.startsWith(g.year + '-CSE-')))).toBe(true);
+    expect(allSubjectsForDept(cur, 'CSE').length).toBe(groups.reduce((n, g) => n + g.subjects.length, 0));
+  });
+  it('accepts any active subject of the chosen department from any year', () => {
+    const e2 = subjectsFor(cur, 'E2', 'CSE')[0];
+    const e3 = subjectsFor(cur, 'E3', 'CSE')[0];
+    const e4 = subjectsFor(cur, 'E4', 'CSE')[0];
+    const v = validateRegistration(
+      { dept: 'CSE', name: 'SAMPLE STUDENT', mobile: '9876543210', subjectIds: [e2.id, e3.id, e4.id], declaration: true },
+      st, cur, { anyYearOfDept: true },
+    );
+    expect(v.ok).toBe(true);
+    expect(v.value!.subjects.map((s) => s.year)).toEqual(['E2', 'E3', 'E4']);
+    expect(v.value!.subjects.map((s) => s.id)).toEqual([e2.id, e3.id, e4.id]);
+  });
+  it('lets an E3 student register only E2 AIML subjects when they choose AIML', () => {
+    const ids = subjectsFor(cur, 'E2', 'AIML').map((s) => s.id);
+    const v = validateRegistration(
+      { dept: 'AIML', name: 'SAMPLE STUDENT', mobile: '9876543210', subjectIds: ids, declaration: true },
+      st, cur, { anyYearOfDept: true },
+    );
+    expect(v.ok).toBe(true);
+    expect(v.value!.subjects.every((s) => s.year === 'E2')).toBe(true);
+  });
+  it('still requires at least one subject and rejects other departments or unknown ids', () => {
+    const base = { dept: 'CSE', name: 'SAMPLE STUDENT', mobile: '9876543210', declaration: true };
+    expect(validateRegistration({ ...base, subjectIds: [] }, st, cur, { anyYearOfDept: true }).errors.subjects).toMatch(/at least one/);
+    const ece = subjectsFor(cur, 'E3', 'ECE')[0].id;
+    expect(validateRegistration({ ...base, subjectIds: [ece] }, st, cur, { anyYearOfDept: true }).errors.subjects).toMatch(/not offered in this department/);
+    expect(validateRegistration({ ...base, subjectIds: ['NO-SUCH-ID'] }, st, cur, { anyYearOfDept: true }).errors.subjects).toMatch(/not offered in this department/);
+    // default (old frontend / no flag) still blocks other years
+    expect(validateRegistration({ ...base, subjectIds: [subjectsFor(cur, 'E2', 'CSE')[0].id] }, st, cur).errors.subjects).toMatch(/not offered for your year/);
+  });
+  it('infers the year of old subject rows that have no year field', () => {
+    expect(subjectYearOf({ year: 'E2', code: 'X' }, 'E4')).toBe('E2');
+    expect(subjectYearOf({ id: 'E4-CSE-01', code: '23CS4201', name: 'Project' }, 'E3')).toBe('E4');
+    expect(subjectYearOf({ code: '23CS3201', name: subjectsFor(cur, 'E3', 'CSE').find((s) => s.code === '23CS3201')?.name || 'Cryptography and Network Security' }, 'E4', cur, 'CSE')).toBe('E3');
+    expect(subjectYearOf({ code: 'UNKNOWN', name: 'Legacy paper' }, 'E3')).toBe('E3');
+    const mixed = groupSubjectsByYear(
+      [{ code: 'A', name: 'One', year: 'E4' }, { code: 'B', name: 'Two', id: 'E2-CSE-01' }, { code: 'C', name: 'Three' }],
+      'E3',
+    );
+    expect(mixed.map((g) => g.year)).toEqual(['E2', 'E3', 'E4']);
+  });
+});
+
 describe('verification + PDF', () => {
   it('codes are stable and well-formed for signed and unsigned bytes', () => {
     const signed = [-1, 5, -128, 127, 0, 33, -33, 64, 99, -100];
@@ -161,9 +219,25 @@ describe('verification + PDF', () => {
     expect(html).toContain('523225');
     expect(html).toContain('STUDENT REGISTRATION FORM FOR SEM-2, AY 2026-27');
     expect(html).toContain('TOTAL CREDITS REGISTERED');
+    expect(html).toContain('YEAR');
+    expect(html).toContain('>E3</td>');
     expect(html).toContain('DEAN OFFICE');
     expect(html).toContain('10:30 AM IST');
     expect(html).not.toContain('<b>X</b>');
+  });
+  it('prints the year of each ticked subject, including mixed years', () => {
+    const html = registrationHtml(
+      { regId: 'ONG-1', termKey: ACADEMIC.termKey, createdAt: '2026-12-01T05:00:00Z', email: 'o214417@rguktong.ac.in', studentId: 'O214417', name: 'A STUDENT', mobile: '9876543210', year: 'E4', dept: 'CSE',
+        subjects: [
+          { code: '23CS3201', name: 'Cryptography', credits: 4, year: 'E3' },
+          { code: '23CS4201', name: 'Project', credits: 8, year: 'E4' },
+        ], totalCredits: 12, status: 'Registered', verifyCode: 'AAAAA-BBBBB' },
+      { logoDataUri: 'data:image/png;base64,AA', qrDataUri: 'data:image/gif;base64,AA', verifyUrl: 'https://x/#/verify/ONG-1?c=AAAAA-BBBBB' },
+    );
+    expect(html).toMatch(/YEAR/);
+    expect(html).toContain('>E3</td>');
+    expect(html).toContain('>E4</td>');
+    expect(html).toContain('Cryptography');
   });
 });
 

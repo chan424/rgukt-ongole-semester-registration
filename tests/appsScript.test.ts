@@ -157,7 +157,21 @@ describe('Apps Script backend (Code.gs)', () => {
     expect(Object.keys(bad.fields)).toEqual(expect.arrayContaining(['mobile', 'subjects']));
   });
 
-    it('enforces roles: faculty rejected, students cannot use admin actions, o24 not eligible', () => {
+  it('accepts subjects from any year of the chosen department and records each subject year', () => {
+    const tok = env.login('o224418@rguktong.ac.in');
+    const ids = [cur.E2.CSE[0].id, cur.E3.CSE[0].id, cur.E4.CSE[0].id];
+    const r = env.post({ action: 'register', idToken: tok, registration: { ...form, subjectIds: ids } });
+    expect(r.ok).toBe(true);
+    expect(r.data.registration.year).toBe('E3'); // identity year, not a subject year
+    expect(r.data.registration.regId).toMatch(/-CSE-E3-/);
+    expect(r.data.registration.subjects.map((s: any) => s.year)).toEqual(['E2', 'E3', 'E4']);
+    const cfg = env.post({ action: 'config' }).data;
+    expect(cfg.features).toEqual({ crossYearSubjects: true });
+    const pdf = env.ctx.registrationHtml ? null : r.data.pdfBase64;
+    expect(pdf || r.data.pdfBase64).toBeTruthy();
+  });
+
+  it('enforces roles: faculty rejected, students cannot use admin actions, o24 not eligible', () => {
     expect(env.post({ action: 'me', idToken: env.login('ravi.k@rguktong.ac.in') })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
     const st = env.login('o231042@rguktong.ac.in');
     expect(env.post({ action: 'adminData', idToken: st })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
@@ -295,15 +309,12 @@ describe('Apps Script backend (Code.gs)', () => {
     expect(r.ok).toBe(true);
     expect(r.data.registration).toMatchObject({ studentId: 'O211104', year: 'E3', dept: 'CSE' });
     expect(r.data.registration.regId).toMatch(/-CSE-E3-/);
-    // without a roster row, an o21 student is still identified as E4.
-    // Older backends reject E3 subjects; the cross-year backend accepts them and records year E4.
+    // without a roster row, an o21 student is still recorded as E4, but may tick E3 subjects
     const other = env.post({ action: 'register', idToken: env.login('o219998@rguktong.ac.in'), registration: form });
+    expect(other.ok).toBe(true);
+    expect(other.data.registration).toMatchObject({ year: 'E4', studentId: 'O219998' });
+    expect(other.data.registration.regId).toMatch(/-CSE-E4-/);
+    expect(other.data.registration.subjects.every((s: any) => s.year === 'E3')).toBe(true);
     expect(env.post({ action: 'me', idToken: env.login('o219998@rguktong.ac.in') }).data.identity.yearCode).toBe('E4');
-    if (other.ok) {
-      expect(other.data.registration).toMatchObject({ year: 'E4', studentId: 'O219998' });
-      expect(other.data.registration.regId).toMatch(/-CSE-E4-/);
-    } else {
-      expect(other.ok).toBe(false);
-    }
   });
 });
