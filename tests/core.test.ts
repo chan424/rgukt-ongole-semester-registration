@@ -25,16 +25,20 @@ describe('year detection', () => {
     expect(e1.yearCode).toBe('E1');
     expect(e1.eligible).toBe(false);
     expect(parseStudentEmail('o251205@rguktong.ac.in', cur)).toMatchObject({ yearCode: null, eligible: false });
-    const o19 = parseStudentEmail('o191205@rguktong.ac.in', cur);
-    expect(o19.eligible).toBe(false);
-    expect(o19.yearCode).toBe(null);
-    expect(o19.reason).toMatch(/completed the B\.Tech programme/);
+    const o18 = parseStudentEmail('o181205@rguktong.ac.in', cur);
+    expect(o18.eligible).toBe(false);
+    expect(o18.yearCode).toBe(null);
+    expect(o18.reason).toMatch(/completed the B\.Tech programme/);
   });
-  it('lets the 2020 (o20) batch register, defaulting to E4 so their year section opens first', () => {
+  it('lets the 2019–2023 intakes register; o19 and o20 default to E4', () => {
+    expect(parseStudentEmail('o191205@rguktong.ac.in', cur)).toMatchObject({ ok: true, id: 'O191205', batch: 19, batchLabel: 'O19', yearCode: 'E4', yearNum: 4, eligible: true, campus: 'Ongole' });
     const who = parseStudentEmail('o201205@rguktong.ac.in', cur);
     expect(who).toMatchObject({ ok: true, id: 'O201205', batch: 20, batchLabel: 'O20', yearCode: 'E4', yearNum: 4, yearLabel: '4th Year (E4)', eligible: true, campus: 'Ongole' });
     expect(who.yearOverridden).toBeUndefined();
-    expect(parseStudentEmail('s201205@rguktong.ac.in', cur)).toMatchObject({ yearCode: 'E4', eligible: true, campus: 'Srikakulam', batchLabel: 'S20' });
+    expect(parseStudentEmail('o211205@rguktong.ac.in', cur)).toMatchObject({ yearCode: 'E4', eligible: true, batchLabel: 'O21' });
+    expect(parseStudentEmail('o221205@rguktong.ac.in', cur)).toMatchObject({ yearCode: 'E3', eligible: true, batchLabel: 'O22' });
+    expect(parseStudentEmail('o231205@rguktong.ac.in', cur)).toMatchObject({ yearCode: 'E2', eligible: true, batchLabel: 'O23' });
+    expect(parseStudentEmail('s191205@rguktong.ac.in', cur)).toMatchObject({ yearCode: 'E4', eligible: true, campus: 'Srikakulam', batchLabel: 'S19' });
     const asE3 = applyRosterOverride(who, [{ studentId: 'O201205', year: 'E3' }], cur);
     expect(asE3).toMatchObject({ yearCode: 'E3', yearNum: 3, eligible: true, yearOverridden: true });
     const v = validateRegistration(
@@ -43,6 +47,26 @@ describe('year detection', () => {
     );
     expect(v.ok).toBe(true);
     expect(v.value!.subjects.map((s) => s.year)).toEqual(['E2', 'E4']);
+  });
+  it('lets RO-prefixed college emails sign in and register, parsing the batch after RO when possible', () => {
+    const ro20 = parseStudentEmail('ro200123@rguktong.ac.in', cur);
+    expect(ro20).toMatchObject({ ok: true, id: 'RO200123', batch: 20, batchLabel: 'RO20', yearCode: 'E4', yearNum: 4, eligible: true, campus: '' });
+    expect(parseStudentEmail('RO191111@RGUKTONG.AC.IN', cur)).toMatchObject({ id: 'RO191111', batchLabel: 'RO19', yearCode: 'E4', eligible: true });
+    expect(parseStudentEmail('ro211111@rguktong.ac.in', cur)).toMatchObject({ id: 'RO211111', yearCode: 'E4', eligible: true, batchLabel: 'RO21' });
+    expect(parseStudentEmail('ro221111@rguktong.ac.in', cur)).toMatchObject({ id: 'RO221111', yearCode: 'E3', eligible: true, batchLabel: 'RO22' });
+    expect(parseStudentEmail('ro231111@rguktong.ac.in', cur)).toMatchObject({ id: 'RO231111', yearCode: 'E2', eligible: true, batchLabel: 'RO23' });
+    // first two digits are not a published year (e.g. RO24 / short id) — still allowed, default E4
+    expect(parseStudentEmail('ro241111@rguktong.ac.in', cur)).toMatchObject({ id: 'RO241111', yearCode: 'E4', eligible: true, batchLabel: 'RO24' });
+    expect(parseStudentEmail('ro5@rguktong.ac.in', cur)).toMatchObject({ id: 'RO5', batchLabel: 'RO', yearCode: 'E4', eligible: true, batch: 0 });
+    const over = applyRosterOverride(ro20, [{ studentId: 'RO200123', year: 'E3' }], cur);
+    expect(over).toMatchObject({ yearCode: 'E3', yearOverridden: true, eligible: true, id: 'RO200123' });
+    // RK Valley r22… is not an RO id; staff names starting with "ro" stay out
+    expect(parseStudentEmail('r221234@rguktong.ac.in', cur)).toMatchObject({ id: 'R221234', campus: 'RK Valley', batchLabel: 'R22', yearCode: 'E3', eligible: true });
+    expect(parseStudentEmail('rohit@rguktong.ac.in', cur).ok).toBe(false);
+    expect(parseStudentEmail('robert.k@rguktong.ac.in', cur).ok).toBe(false);
+    expect(parseStudentEmail('ro200123@gmail.com', cur).ok).toBe(false);
+    expect(roleFor('ro200123@rguktong.ac.in').role).toBe('student');
+    expect(roleFor('rohit@rguktong.ac.in').role).toBe('rejected');
   });
   it('accepts s/n/r prefixes and rejects non-students', () => {
     expect(parseStudentEmail('s221234@rguktong.ac.in', cur).campus).toBe('Srikakulam');
@@ -81,7 +105,9 @@ describe('roles', () => {
   });
   it('students vs rejected accounts', () => {
     expect(roleFor('o231234@rguktong.ac.in').role).toBe('student');
+    expect(roleFor('ro200123@rguktong.ac.in').role).toBe('student');
     expect(roleFor('ravi.k@rguktong.ac.in').role).toBe('rejected');
+    expect(roleFor('rohit@rguktong.ac.in').role).toBe('rejected');
     expect(roleFor('outsider@gmail.com').role).toBe('rejected');
     expect(roleFor('ncs@rguktong.ac.in.evil.com').role).toBe('rejected');
   });

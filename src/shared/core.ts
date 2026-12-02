@@ -8,8 +8,11 @@ import qrcode from 'qrcode-generator';
 // ---------------------------------------------------------------------------------------------
 // Academic calendar. Roll over each year by changing ONLY this constant (and the curriculum).
 // engineeringYear = (startYear % 100) - batch - 1   =>  AY 2026-27: o21 -> E4, o22 -> E3, o23 -> E2
-// o20 is past E4 (year 5). Detained / backlog students in that batch stay eligible and default to E4
-// (a Roster Year of E2/E3/E4 still overrides). o24 is E1 and remains out of this registration.
+// Eligible intakes are 2019–2023 (o19–o23, and the same years with s/n/r prefixes).
+// o19 and o20 are past E4; they stay eligible and default to E4 (Roster Year still overrides).
+// o24 is E1 and remains out of this registration.
+// IDs / emails whose local part is RO + digits (e.g. ro200123@) are also students; batch is the
+// two digits after RO when present, otherwise the year defaults to E4.
 // ---------------------------------------------------------------------------------------------
 export const ACADEMIC = {
   startYear: 2026,
@@ -23,7 +26,9 @@ export const ACADEMIC = {
 export const DOMAIN = 'rguktong.ac.in';
 export const CONTACT_EMAIL = `ncs@${DOMAIN}`;
 export const SERVICE_NAME = 'RGUKT Ongole Semester Registration';
-export const STUDENT_EMAIL_RE = /^[osnr]\d{2}\d+@rguktong\.ac\.in$/i;
+export const STUDENT_EMAIL_RE = /^(?:[osnr]\d{2}\d+|ro\d+)@rguktong\.ac\.in$/i;
+/** 2019–2023 intakes may register in this term; earlier batches and E1 (o24) may not. */
+export const ELIGIBLE_BATCHES = [19, 20, 21, 22, 23];
 
 export const CAMPUS_BY_PREFIX: Record<string, string> = {
   o: 'Ongole',
@@ -136,25 +141,43 @@ export function parseStudentEmail(rawEmail: string, curriculum?: Curriculum): St
   };
   if (!STUDENT_EMAIL_RE.test(email)) return { ...base, reason: 'Not a student ID email.' };
   const local = email.split('@')[0];
-  const prefix = local[0];
-  const batch = parseInt(local.slice(1, 3), 10);
-  const yearNum = engineeringYear(batch);
+  const isRo = /^ro/i.test(local);
+  const published = curriculum ? Object.keys(curriculum) : ['E2', 'E3', 'E4'];
+  let batch = 0;
+  let batchKnown = false;
+  let campus = '';
+  let batchLabel = '';
+  if (isRo) {
+    const rest = local.slice(2);
+    const m = rest.match(/^(\d{2})/);
+    batchKnown = !!m;
+    batch = m ? parseInt(m[1], 10) : 0;
+    batchLabel = batchKnown ? `RO${String(batch).padStart(2, '0')}` : 'RO';
+  } else {
+    const prefix = local[0];
+    batch = parseInt(local.slice(1, 3), 10);
+    batchKnown = Number.isFinite(batch);
+    campus = CAMPUS_BY_PREFIX[prefix] || '';
+    batchLabel = `${prefix.toUpperCase()}${String(batch).padStart(2, '0')}`;
+  }
+  const yearNum = batchKnown ? engineeringYear(batch) : 0;
   const yearCode = yearNum >= 1 && yearNum <= 4 ? (`E${yearNum}` as YearCode) : null;
-  const id = local.toUpperCase();
   const out: StudentIdentity = {
     ...base,
     ok: true,
-    id,
-    campus: CAMPUS_BY_PREFIX[prefix] || '',
+    id: local.toUpperCase(),
+    campus,
     batch,
-    batchLabel: `${prefix.toUpperCase()}${String(batch).padStart(2, '0')}`,
+    batchLabel,
     yearNum,
     yearCode,
-    yearLabel: yearCode ? YEAR_LABEL[yearCode] : yearNum < 1 ? 'Pre-University Course (PUC)' : 'Graduated batch',
+    yearLabel: yearCode ? YEAR_LABEL[yearCode] : yearNum < 1 ? (batchKnown ? 'Pre-University Course (PUC)' : '') : 'Graduated batch',
   };
-  const published = curriculum ? Object.keys(curriculum) : ['E2', 'E3', 'E4'];
-  if (!yearCode && yearNum > 4 && batch === 20 && published.includes('E4')) {
-    // 2020 intake: the formula is past E4, but these students may still have backlog / detainment subjects.
+  const canDefaultE4 = published.includes('E4') && (isRo || (batchKnown && yearNum > 4 && ELIGIBLE_BATCHES.includes(batch)));
+  if (yearCode && published.includes(yearCode)) {
+    out.eligible = true;
+  } else if (canDefaultE4) {
+    // Past E4 (o19/o20), or an RO id whose year is not E2–E4 / cannot be parsed.
     out.yearCode = 'E4';
     out.yearNum = 4;
     out.yearLabel = YEAR_LABEL.E4;
@@ -164,10 +187,8 @@ export function parseStudentEmail(rawEmail: string, curriculum?: Curriculum): St
       yearNum < 1
         ? `Batch ${out.batchLabel} is in PUC during ${ACADEMIC.ayLabel}. Engineering semester registration opens from E2.`
         : `Batch ${out.batchLabel} has completed the B.Tech programme.`;
-  } else if (!published.includes(yearCode)) {
-    out.reason = `Subjects for ${YEAR_LABEL[yearCode]} are not part of this registration (${ACADEMIC.semesterLabel}, ${ACADEMIC.ayLabel}).`;
   } else {
-    out.eligible = true;
+    out.reason = `Subjects for ${YEAR_LABEL[yearCode]} are not part of this registration (${ACADEMIC.semesterLabel}, ${ACADEMIC.ayLabel}).`;
   }
   return out;
 }

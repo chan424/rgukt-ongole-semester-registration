@@ -1736,6 +1736,7 @@ var Core = (() => {
     DECLARATION: () => DECLARATION,
     DEPARTMENTS: () => DEPARTMENTS,
     DOMAIN: () => DOMAIN,
+    ELIGIBLE_BATCHES: () => ELIGIBLE_BATCHES,
     HARD_COPY_NOTE: () => HARD_COPY_NOTE,
     HOD_SCOPE: () => HOD_SCOPE,
     INSTRUCTIONS: () => INSTRUCTIONS,
@@ -1789,7 +1790,8 @@ var Core = (() => {
   var DOMAIN = "rguktong.ac.in";
   var CONTACT_EMAIL = `ncs@${DOMAIN}`;
   var SERVICE_NAME = "RGUKT Ongole Semester Registration";
-  var STUDENT_EMAIL_RE = /^[osnr]\d{2}\d+@rguktong\.ac\.in$/i;
+  var STUDENT_EMAIL_RE = /^(?:[osnr]\d{2}\d+|ro\d+)@rguktong\.ac\.in$/i;
+  var ELIGIBLE_BATCHES = [19, 20, 21, 22, 23];
   var CAMPUS_BY_PREFIX = {
     o: "Ongole",
     s: "Srikakulam",
@@ -1856,34 +1858,50 @@ var Core = (() => {
     };
     if (!STUDENT_EMAIL_RE.test(email)) return { ...base, reason: "Not a student ID email." };
     const local = email.split("@")[0];
-    const prefix = local[0];
-    const batch = parseInt(local.slice(1, 3), 10);
-    const yearNum = engineeringYear(batch);
+    const isRo = /^ro/i.test(local);
+    const published = curriculum ? Object.keys(curriculum) : ["E2", "E3", "E4"];
+    let batch = 0;
+    let batchKnown = false;
+    let campus = "";
+    let batchLabel = "";
+    if (isRo) {
+      const rest = local.slice(2);
+      const m = rest.match(/^(\d{2})/);
+      batchKnown = !!m;
+      batch = m ? parseInt(m[1], 10) : 0;
+      batchLabel = batchKnown ? `RO${String(batch).padStart(2, "0")}` : "RO";
+    } else {
+      const prefix = local[0];
+      batch = parseInt(local.slice(1, 3), 10);
+      batchKnown = Number.isFinite(batch);
+      campus = CAMPUS_BY_PREFIX[prefix] || "";
+      batchLabel = `${prefix.toUpperCase()}${String(batch).padStart(2, "0")}`;
+    }
+    const yearNum = batchKnown ? engineeringYear(batch) : 0;
     const yearCode = yearNum >= 1 && yearNum <= 4 ? `E${yearNum}` : null;
-    const id = local.toUpperCase();
     const out = {
       ...base,
       ok: true,
-      id,
-      campus: CAMPUS_BY_PREFIX[prefix] || "",
+      id: local.toUpperCase(),
+      campus,
       batch,
-      batchLabel: `${prefix.toUpperCase()}${String(batch).padStart(2, "0")}`,
+      batchLabel,
       yearNum,
       yearCode,
-      yearLabel: yearCode ? YEAR_LABEL[yearCode] : yearNum < 1 ? "Pre-University Course (PUC)" : "Graduated batch"
+      yearLabel: yearCode ? YEAR_LABEL[yearCode] : yearNum < 1 ? batchKnown ? "Pre-University Course (PUC)" : "" : "Graduated batch"
     };
-    const published = curriculum ? Object.keys(curriculum) : ["E2", "E3", "E4"];
-    if (!yearCode && yearNum > 4 && batch === 20 && published.includes("E4")) {
+    const canDefaultE4 = published.includes("E4") && (isRo || batchKnown && yearNum > 4 && ELIGIBLE_BATCHES.includes(batch));
+    if (yearCode && published.includes(yearCode)) {
+      out.eligible = true;
+    } else if (canDefaultE4) {
       out.yearCode = "E4";
       out.yearNum = 4;
       out.yearLabel = YEAR_LABEL.E4;
       out.eligible = true;
     } else if (!yearCode) {
       out.reason = yearNum < 1 ? `Batch ${out.batchLabel} is in PUC during ${ACADEMIC.ayLabel}. Engineering semester registration opens from E2.` : `Batch ${out.batchLabel} has completed the B.Tech programme.`;
-    } else if (!published.includes(yearCode)) {
-      out.reason = `Subjects for ${YEAR_LABEL[yearCode]} are not part of this registration (${ACADEMIC.semesterLabel}, ${ACADEMIC.ayLabel}).`;
     } else {
-      out.eligible = true;
+      out.reason = `Subjects for ${YEAR_LABEL[yearCode]} are not part of this registration (${ACADEMIC.semesterLabel}, ${ACADEMIC.ayLabel}).`;
     }
     return out;
   }

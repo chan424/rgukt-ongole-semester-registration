@@ -199,6 +199,24 @@ describe('Apps Script backend (Code.gs)', () => {
     expect(r2.data.registration.regId).toMatch(/-CSE-E3-/);
   });
 
+  it('lets o19 and RO-prefixed students sign in and register', () => {
+    const o19 = env.post({ action: 'me', idToken: env.login('o191111@rguktong.ac.in') }).data;
+    expect(o19.identity).toMatchObject({ id: 'O191111', yearCode: 'E4', eligible: true, batchLabel: 'O19' });
+    const r19 = env.post({ action: 'register', idToken: env.login('o191111@rguktong.ac.in'), registration: { ...form, subjectIds: [cur.E3.CSE[0].id] } });
+    expect(r19.ok).toBe(true);
+    expect(r19.data.registration).toMatchObject({ studentId: 'O191111', year: 'E4' });
+    expect(r19.data.registration.regId).toMatch(/-CSE-E4-/);
+    const roMe = env.post({ action: 'me', idToken: env.login('ro200123@rguktong.ac.in') }).data;
+    expect(roMe.role).toBe('student');
+    expect(roMe.identity).toMatchObject({ id: 'RO200123', yearCode: 'E4', eligible: true, batchLabel: 'RO20' });
+    const roReg = env.post({ action: 'register', idToken: env.login('ro200123@rguktong.ac.in'), registration: { ...form, subjectIds: [cur.E2.CSE[0].id, cur.E4.CSE[0].id] } });
+    expect(roReg.ok).toBe(true);
+    expect(roReg.data.registration).toMatchObject({ studentId: 'RO200123', year: 'E4' });
+    expect(roReg.data.registration.regId).toMatch(/-CSE-E4-/);
+    expect(roReg.data.registration.subjects.map((s: any) => s.year)).toEqual(['E2', 'E4']);
+    expect(env.post({ action: 'me', idToken: env.login('rohit@rguktong.ac.in') })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+  });
+
   it('scopes HoD dashboards to their department; super admin sees all and can edit/re-open', () => {
     env.post({ action: 'register', idToken: env.login('o224417@rguktong.ac.in'), registration: form });
     env.post({ action: 'register', idToken: env.login('o221111@rguktong.ac.in'), registration: { ...form, dept: 'ECE', subjectIds: cur.E3.ECE.map((s: any) => s.id) } });
