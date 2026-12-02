@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import curriculumJson from '../src/data/curriculum.json';
 import {
   ACADEMIC, DEPARTMENTS, applyRosterOverride, codeFromBytes, departmentsFor, engineeringYear, normalizeMobile, normalizeName, parseStudentEmail,
-  allSubjectsForDept, departmentsOffering, groupSubjectsByYear, roleFor, subjectYearOf,
+  allSubjectsForDept, departmentsOffering, groupSubjectsByYear, isYearScopedAutoTick, roleFor, subjectYearOf,
   subjectsByYearForDept, subjectsFor, sumCredits, validateRegistration, type Curriculum,
 } from '../src/shared/core';
 import { registrationHtml } from '../src/shared/pdf';
@@ -281,6 +281,20 @@ describe('verification + PDF', () => {
     expect(html).toContain('>E3</td>');
     expect(html).toContain('>E4</td>');
     expect(html).toContain('Cryptography');
+  });
+});
+
+describe('year-scoped auto-tick detection', () => {
+  it('recognises the old form’s pre-ticked own-year set and ignores mixed or partial picks', () => {
+    const e4 = subjectsFor(cur, 'E4', 'EEE').map((s) => s.id);
+    expect(e4.length).toBeGreaterThan(0);
+    expect(isYearScopedAutoTick(e4, e4)).toBe(true);
+    expect(isYearScopedAutoTick([...e4].reverse(), e4)).toBe(true);
+    expect(isYearScopedAutoTick(e4.slice(0, -1), e4)).toBe(false);
+    const e3 = subjectsFor(cur, 'E3', 'EEE').map((s) => s.id);
+    expect(isYearScopedAutoTick([...e4, e3[0]], e4)).toBe(false);
+    expect(isYearScopedAutoTick([], e4)).toBe(false);
+    expect(isYearScopedAutoTick(e4, [])).toBe(false);
   });
 });
 

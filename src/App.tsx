@@ -53,10 +53,24 @@ function Shell() {
 
   useEffect(() => {
     if (PREVIEW) return;
-    api.config().then(
-      (c) => { setConfig(c); setBackendOk(true); },
-      () => { setBackendOk(false); setConfigWarn('Registration will reopen shortly.'); },
+    let cancelled = false;
+    const load = () => api.config().then(
+      (c) => { if (!cancelled) { setConfig(c); setBackendOk(true); setConfigWarn(''); } },
+      () => {
+        if (cancelled) return;
+        // Keep a config that already loaded (e.g. a tab left open) rather than dropping features on a blip.
+        setBackendOk((ok) => {
+          if (ok === true) return true;
+          setConfigWarn('Registration will reopen shortly.');
+          return false;
+        });
+      },
     );
+    load();
+    const onVis = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', load);
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', load); };
   }, []);
 
   const signOut = useCallback((msg?: string) => {

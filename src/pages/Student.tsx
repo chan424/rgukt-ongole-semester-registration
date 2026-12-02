@@ -12,6 +12,7 @@ import {
   departmentsFor,
   departmentsOffering,
   groupSubjectsByYear,
+  isYearScopedAutoTick,
   normalizeMobile,
   normalizeName,
   subjectsByYearForDept,
@@ -32,9 +33,11 @@ import { Denied, Loading, NeedSignIn } from './Gates';
 import { fmtDay } from './Landing';
 
 export function StudentPage() {
-  const { session, me, meLoading, route } = useApp();
+  const { session, me, meLoading, route, backendOk } = useApp();
   if (!session) return <NeedSignIn />;
   if (!me || (meLoading && !me)) return <Loading />;
+  // Wait for the live config (features flag) so we never flash the old year-scoped, pre-ticked list.
+  if (!PREVIEW && backendOk === null) return <Loading />;
   if (me.role !== 'student') {
     if (me.role === 'rejected') return <Denied />;
     go('/admin');
@@ -116,7 +119,13 @@ function RegistrationFlow() {
   const [dept, setDept] = useState<string>(draft.dept || '');
   const [name, setName] = useState<string>(draft.name || '');
   const [mobile, setMobile] = useState<string>(draft.mobile || '');
-  const [picked, setPicked] = useState<string[]>(draft.picked || []);
+  const [picked, setPicked] = useState<string[]>(() => {
+    const raw: string[] = Array.isArray(draft.picked) ? draft.picked : [];
+    if (!crossYear) return raw;
+    const own = subjectsFor(cur, id.yearCode, draft.dept || '').map((s) => s.id);
+    // A leftover draft from the old form (every own-year subject pre-ticked) would look like the old screen.
+    return isYearScopedAutoTick(raw, own) ? [] : raw;
+  });
   const [declared, setDeclared] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [serverErr, setServerErr] = useState<Record<string, string>>({});
@@ -128,6 +137,13 @@ function RegistrationFlow() {
   useEffect(() => {
     try { sessionStorage.setItem(draftKey, JSON.stringify({ dept, name, mobile, picked })); } catch { /* ignore */ }
   }, [draftKey, dept, name, mobile, picked]);
+
+  // If config arrives (or is refreshed) after the old auto-tick ran, drop that pre-ticked own-year set.
+  useEffect(() => {
+    if (!crossYear || !dept) return;
+    const own = subjectsFor(cur, id.yearCode, dept).map((s) => s.id);
+    setPicked((p) => (isYearScopedAutoTick(p, own) ? [] : p));
+  }, [crossYear, dept, cur, id.yearCode]);
 
   const chooseDept = (d: string) => {
     setDept(d);
@@ -394,8 +410,7 @@ function YearSubjectPicker({
   onToggle: (id: string) => void;
   onToggleYear: (ids: string[], on: boolean) => void;
 }) {
-  const prefer = groups.some((g) => g.year === studentYear) ? studentYear : groups[0]?.year;
-  const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(groups.map((g) => [g.year, g.year === prefer])));
+  const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(groups.map((g) => [g.year, true])));
   return (
     <div className="year-blocks">
       {groups.map((g) => {

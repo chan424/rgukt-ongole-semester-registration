@@ -262,6 +262,12 @@ export type YearTaggedSubject = Subject & { year: YearCode };
 export function allSubjectsForDept(c: Curriculum, dept: string): YearTaggedSubject[] {
   return subjectsByYearForDept(c, dept).flatMap((g) => g.subjects.map((s) => ({ ...s, year: g.year })));
 }
+/** True when `picked` is exactly the old form's auto-tick: every subject of the student's own year, nothing else. */
+export function isYearScopedAutoTick(picked: string[], ownYearIds: string[]): boolean {
+  if (!ownYearIds.length || picked.length !== ownYearIds.length) return false;
+  const set = new Set(picked);
+  return ownYearIds.every((id) => set.has(id));
+}
 /** Year a registered subject belongs to. Old rows have no year field; we then use the registration year. */
 export function subjectYearOf(
   s: { year?: string; id?: string; code?: string; name?: string },
