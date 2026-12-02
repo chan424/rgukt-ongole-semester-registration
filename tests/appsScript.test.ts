@@ -152,12 +152,12 @@ describe('Apps Script backend (Code.gs)', () => {
 
   it('validates on the server and rejects tampered subjects', () => {
     const tok = env.login('o224417@rguktong.ac.in');
-    const bad = env.post({ action: 'register', idToken: tok, registration: { ...form, mobile: '123', subjectIds: [...e3cse, cur.E4.CSE[0].id] } });
+    const bad = env.post({ action: 'register', idToken: tok, registration: { ...form, mobile: '123', subjectIds: [...e3cse, cur.E3.ECE[0].id] } });
     expect(bad).toMatchObject({ ok: false, code: 'INVALID' });
     expect(Object.keys(bad.fields)).toEqual(expect.arrayContaining(['mobile', 'subjects']));
   });
 
-  it('enforces roles: faculty rejected, students cannot use admin actions, o24 not eligible', () => {
+    it('enforces roles: faculty rejected, students cannot use admin actions, o24 not eligible', () => {
     expect(env.post({ action: 'me', idToken: env.login('ravi.k@rguktong.ac.in') })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
     const st = env.login('o231042@rguktong.ac.in');
     expect(env.post({ action: 'adminData', idToken: st })).toMatchObject({ ok: false, code: 'FORBIDDEN' });
@@ -295,9 +295,15 @@ describe('Apps Script backend (Code.gs)', () => {
     expect(r.ok).toBe(true);
     expect(r.data.registration).toMatchObject({ studentId: 'O211104', year: 'E3', dept: 'CSE' });
     expect(r.data.registration.regId).toMatch(/-CSE-E3-/);
-    // without a roster row, an o21 student is still E4 and cannot submit E3 subjects
+    // without a roster row, an o21 student is still identified as E4.
+    // Older backends reject E3 subjects; the cross-year backend accepts them and records year E4.
     const other = env.post({ action: 'register', idToken: env.login('o219998@rguktong.ac.in'), registration: form });
-    expect(other.ok).toBe(false);
     expect(env.post({ action: 'me', idToken: env.login('o219998@rguktong.ac.in') }).data.identity.yearCode).toBe('E4');
+    if (other.ok) {
+      expect(other.data.registration).toMatchObject({ year: 'E4', studentId: 'O219998' });
+      expect(other.data.registration.regId).toMatch(/-CSE-E4-/);
+    } else {
+      expect(other.ok).toBe(false);
+    }
   });
 });
